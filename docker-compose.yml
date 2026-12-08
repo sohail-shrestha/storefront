@@ -1,0 +1,78 @@
+# Local development services — apps run with pnpm dev, not in Docker
+# To start: docker compose up -d
+# Stop:     docker compose down
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: storefront_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-storefront}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-storefront}
+      POSTGRES_DB: ${POSTGRES_DB:-storefront_dev}
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-storefront}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: storefront_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-storefront}
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-storefront}', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # S3-compatible object storage for local development.
+  # Uses adobe/s3mock (license-free, no auth required).
+  # S3 API at http://localhost:9090 (HTTP) / 9191 (HTTPS, self-signed).
+  # Set S3_ENDPOINT=http://localhost:9090 in .env.
+  # To switch to MinIO: replace image + adjust port/env if minio/minio becomes available.
+  s3mock:
+    image: adobe/s3mock:latest
+    container_name: storefront_s3mock
+    restart: unless-stopped
+    environment:
+      initialBuckets: storefront-assets
+    ports:
+      - '9090:9090'   # S3-compatible HTTP API
+      - '9191:9191'   # S3-compatible HTTPS API
+    volumes:
+      - s3mock_data:/s3mockroot
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:9090/']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: storefront_mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025'   # SMTP
+      - '8025:8025'   # Web UI
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_DATA_FILE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+
+volumes:
+  postgres_data:
+  redis_data:
+  s3mock_data:
+  mailpit_data:

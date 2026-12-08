@@ -1,0 +1,10 @@
+{
+  "extends": "@storefront/config/tsconfig-node",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  },
+  "include": ["src"]
+}

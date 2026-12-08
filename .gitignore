@@ -1,0 +1,12 @@
+node_modules
+dist
+.output
+.nuxt
+.turbo
+coverage
+*.local
+.env
+.env.*
+!.env.example
+*.log
+vite.config.ts.timestamp-*
