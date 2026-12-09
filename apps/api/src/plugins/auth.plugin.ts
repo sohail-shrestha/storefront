@@ -47,7 +47,7 @@ const authPlugin: FastifyPluginAsync = async (server) => {
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   try {
     await request.jwtVerify()
-    request.jwtUser = request.user as JwtPayload
+    request.jwtUser = request.user
   } catch {
     await reply.status(401).send({ error: 'Unauthorized' })
   }

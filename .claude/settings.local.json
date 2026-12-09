@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/Users/sohailshrestha/Documents/Code/storefront/packages/config/node_modules/.bin/eslint:*)",
+      "Bash(pnpm --filter @storefront/admin lint:*)",
+      "Bash(pnpm --filter @storefront/admin add:*)",
+      "Bash(pnpm --filter @storefront/api test:*)",
+      "Bash(docker compose:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}

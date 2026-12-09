@@ -103,6 +103,6 @@ export class TenantResolver {
       select: { id: true, slug: true, status: true, name: true },
     })
 
-    return tenant as ResolvedTenant | null
+    return tenant
   }
 }

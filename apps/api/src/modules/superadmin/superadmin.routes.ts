@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SuperAdminService } from './superadmin.service.js'
 import { requireAuth } from '../../plugins/auth.plugin.js'
-import type { JwtPayload } from '../../plugins/auth.plugin.js'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -19,7 +18,7 @@ async function requireSuperAdmin(
   reply: Parameters<typeof requireAuth>[1],
 ) {
   await requireAuth(request, reply)
-  const user = request.jwtUser as JwtPayload | null
+  const user = request.jwtUser
   if (!user || user.type !== 'superadmin') {
     await reply.status(403).send({ error: 'Forbidden' })
   }

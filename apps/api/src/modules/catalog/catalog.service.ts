@@ -40,9 +40,8 @@ function defaultSku(productId: string, index: number): string {
  * Required because exactOptionalPropertyTypes blocks passing `undefined` to
  * Prisma update `data` fields.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function compact<T extends Record<string, unknown>>(obj: T): any {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined))
+function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +81,6 @@ export class AttributeService {
 
   async createValue(attributeId: string, data: z.infer<typeof createAttributeValueSchema>) {
     return this.db.attributeValue.create({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: compact({
         attributeId,
         value: data.value,
@@ -124,7 +122,6 @@ export class CategoryService {
 
   async create(data: z.infer<typeof createCategorySchema>) {
     return this.db.category.create({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: compact({
         name: data.name,
         slug: data.slug,
@@ -224,7 +221,6 @@ export class ProductService {
 
   async create(data: z.infer<typeof createProductSchema>) {
     const product = await this.db.product.create({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: compact({
         name: data.name,
         slug: data.slug,
@@ -242,7 +238,6 @@ export class ProductService {
 
     // Every new product gets one default variant
     await this.db.variant.create({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: {
         productId: product.id,
         sku: defaultSku(product.id, 0),

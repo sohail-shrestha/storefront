@@ -1,13 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { AuthService } from './auth.service.js'
-import {
-  signupSchema,
-  loginSchema,
-  verifyEmailSchema,
-  refreshSchema,
-  passwordResetRequestSchema,
-  passwordResetSchema,
-} from './auth.schemas.js'
+import { signupSchema, loginSchema, verifyEmailSchema, refreshSchema } from './auth.schemas.js'
 import { requireAuth } from '../../plugins/auth.plugin.js'
 
 export async function authRoutes(server: FastifyInstance): Promise<void> {

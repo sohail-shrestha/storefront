@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin'
 import type { FastifyPluginAsync } from 'fastify'
-import { getRedisClient, Redis } from '../lib/redis.js'
+import type { Redis } from '../lib/redis.js'
+import { getRedisClient } from '../lib/redis.js'
 
 declare module 'fastify' {
   interface FastifyInstance {

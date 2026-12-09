@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@prisma/client'
 
 /**
  * Prisma model names (capitalized, as Prisma uses internally) that are owned by
