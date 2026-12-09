@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M6 — Analytics
+- Current milestone: M7 — Plans, billing and suspension
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M7 — Plans, billing and suspension. First task: add Plan, Subscription, Invoice, InvoicePayment models to schema.
+Begin M8 — Super-Admin panel.
 
 ## Work in progress
 
-None — M6 is complete. 96 tests pass (78 M1–M5 + 18 new M6). Lint passes (0 errors). Admin typecheck passes.
+None — M7 is complete. 110 tests pass (96 M1–M6 + 14 new M7). Lint passes (0 errors). Admin typecheck passes.
 
 ## Milestones
 
@@ -23,7 +23,7 @@ None — M6 is complete. 96 tests pass (78 M1–M5 + 18 new M6). Lint passes (0 
 - [x] M4 — Checkout and orders
 - [x] M5 — Theming and page builder
 - [x] M6 — Analytics
-- [ ] M7 — Plans, billing and suspension
+- [x] M7 — Plans, billing and suspension
 - [ ] M8 — Super-Admin panel
 - [ ] M9 — Hardening and handover
 
@@ -44,6 +44,18 @@ None — M6 is complete. 96 tests pass (78 M1–M5 + 18 new M6). Lint passes (0 
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M7)
+
+- [x] Prisma schema: Plan, TenantSubscription, Invoice, PlatformSetting + enums (SubscriptionStatus, InvoiceStatus); Plan fields: priceNPR, visitorLimit, salesLimit, pageBuilderEnabled, maxStaffUsers, maxProducts; relations on Tenant — migration 20261209084247_m7_billing
+- [x] Seed script seed-plans.ts: Free (0 NPR, 1000 visitors), Basic (1499 NPR, 5000 visitors), Pro (3499 NPR, 20000 visitors + page builder); PlatformSettings (over_limit_grace_days=14, unpaid_grace_days=7, eSewa credentials empty) — apps/api/src/scripts/seed-plans.ts
+- [x] PlatformSettingService (get/set/getAll key-value store) + BillingService (getPlanForTenant, assignPlan, checkOverLimit, checkUnpaidInvoices, suspendTenant, reactivateTenant, getBillingSummary) — apps/api/src/modules/billing/billing.service.ts
+- [x] InvoiceService (generateMonthlyInvoices idempotent, listInvoices, getInvoice, createEsewaPayParams with HMAC-SHA256, verifyEsewaPayment via rc.esewa.com.np status check, markPaid) — apps/api/src/modules/billing/invoice.service.ts
+- [x] BullMQ billing plugin: billing-daily queue (02:00 UTC — checkOverLimit + checkUnpaidInvoices for all active tenants), billing-monthly queue (00:30 UTC 1st of month — generateMonthlyInvoices) — apps/api/src/plugins/billing.plugin.ts
+- [x] Billing routes: /staff/billing (dashboard), /staff/billing/invoices CRUD, /staff/billing/invoices/:id/pay/esewa, /staff/billing/esewa/verify (verify + reactivate if suspended); superadmin CRUD for plans, tenant billing management (assign plan, suspend, reactivate, mark-paid), platform settings — apps/api/src/modules/billing/billing.routes.ts
+- [x] Admin UI: BillingPage.vue (suspension banner, over-limit warning, current plan + usage progress bars, invoice list with eSewa pay button + hidden auto-submit form); EsewaReturnPage.vue (auto-verify payment on mount, success/fail message) — apps/admin/src/pages/billing/
+- [x] Admin router: /billing and /billing/esewa-return routes + beforeEach guard (redirects suspended tenants to /billing, 60-second cache) — apps/admin/src/main.ts
+- [x] 14 new M7 tests (110 total): PlatformSettingService get/set, BillingService assignPlan/idempotency/suspend/reactivate/checkOverLimit, InvoiceService generateMonthlyInvoices/idempotency/markPaid/tenant isolation, getBillingSummary — apps/api/src/tests/billing.test.ts
 
 ## Task log (M6)
 
@@ -130,6 +142,11 @@ None — M6 is complete. 96 tests pass (78 M1–M5 + 18 new M6). Lint passes (0 
 - 2026-12-09 — M6 Visitor ID: first-party cookie `sf_vid` (UUID, 1-year TTL) set by the Nuxt analytics plugin. Fallback: SHA-256(IP+UA+tenantId+date).slice(32) so raw IP is never persisted. The visitorId stored in PageView is the cookie value or the hash.
 - 2026-12-09 — M6 getStats today data: today's row comes from live Redis (not Postgres) since the rollup runs at 00:05. The stats API merges Postgres DailyAnalytics with live Redis for today using Math.max to avoid double-counting if rollup ran mid-day.
 - 2026-12-09 — M6 BullMQ: installed bullmq for the daily rollup repeatable job. getRedisConnectionOptions() added to redis.ts parsing REDIS_URL for BullMQ connection. Worker and queue are closed on Fastify onClose hook.
+- 2026-12-09 — M7 Billing uses platform eSewa credentials (from PlatformSetting) to collect subscription fees — different from tenant checkout eSewa (stored in TenantPaymentConfig). Platform signs invoices via its own merchant account; tenant never sees the secret.
+- 2026-12-09 — M7 Suspension flow: over-limit → set overLimitSince → 14-day grace (configurable via PlatformSetting over_limit_grace_days) → suspend. Unpaid invoice → 7-day grace past dueDate → suspend. Both checks run daily via BullMQ. Reactivation is triggered automatically after payment verified.
+- 2026-12-09 — M7 Free plan: generates a $0 paid invoice each month (for record-keeping). Free-plan tenants never see an open invoice.
+- 2026-12-09 — M7 Suspension lockout: admin SPA navigation guard checks /staff/billing on every route change (60-second cache). If tenant.status === 'suspended', all routes except /billing and /login redirect to /billing.
+- 2026-12-09 — M7 NotificationService used channel 'sms' (not 'console') since NotificationChannel = 'email' | 'sms' | 'push'. ConsoleNotifier handles all channels in dev.
 
 ## Known issues / TODO later
 
@@ -173,7 +190,7 @@ pnpm dev
 # Run checks (all must pass before committing)
 pnpm --filter @storefront/api lint    # 0 errors
 pnpm --filter @storefront/api typecheck
-pnpm --filter @storefront/api test    # 52 tests
+pnpm --filter @storefront/api test    # 110 tests
 pnpm --filter @storefront/admin typecheck
 
 # Seed super-admin (first time only)

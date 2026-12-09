@@ -25,14 +25,14 @@ export async function analyticsRoutes(server: FastifyInstance): Promise<void> {
       return reply.code(404).send({ error: 'Tenant not found' })
     }
 
-    const ua = (request.headers['user-agent'] as string) ?? ''
+    const ua = (request.headers['user-agent'] as string | undefined) ?? ''
     if (isBot(ua)) return reply.code(204).send()
 
     const body = pageViewBody.parse(request.body)
 
     // Resolve visitor ID: use cookie value from body, else derive a fallback hash
     const dateStr = toDateStr(new Date())
-    const ip = request.ip ?? '0.0.0.0'
+    const ip = request.ip
     const visitorId = body.visitorId ?? hashVisitorId(ip, ua, request.tenant.id, dateStr)
 
     const svc = new AnalyticsService(request.tenant.id, request.tenantPrisma, server.redis)

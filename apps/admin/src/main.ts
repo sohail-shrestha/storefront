@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import './style.css'
+import { useAuthStore } from './stores/auth'
+import { apiFetch } from './composables/useApi'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -43,7 +45,36 @@ const router = createRouter({
       path: '/analytics',
       component: () => import('./pages/analytics/AnalyticsPage.vue'),
     },
+    {
+      path: '/billing',
+      component: () => import('./pages/billing/BillingPage.vue'),
+    },
+    {
+      path: '/billing/esewa-return',
+      component: () => import('./pages/billing/EsewaReturnPage.vue'),
+    },
   ],
+})
+
+// Redirect suspended tenants to billing page (allow billing routes through)
+const BILLING_PATHS = ['/billing', '/login']
+let suspensionCache: { suspended: boolean; ts: number } | null = null
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  if (!auth.accessToken) return
+  if (BILLING_PATHS.some((p) => to.path.startsWith(p))) return
+
+  const now = Date.now()
+  if (!suspensionCache || now - suspensionCache.ts > 60_000) {
+    try {
+      const summary = await apiFetch<{ tenant: { status: string } }>('/staff/billing')
+      suspensionCache = { suspended: summary.tenant.status === 'suspended', ts: now }
+    } catch {
+      return // don't block navigation on API errors
+    }
+  }
+  if (suspensionCache?.suspended) return '/billing'
 })
 
 const pinia = createPinia()
