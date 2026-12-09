@@ -20,6 +20,16 @@
     "*.{ts,tsx,mts,js,mjs,vue}": "prettier --write",
     "*.{json,md,yml,yaml}": "prettier --write"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "argon2",
+      "esbuild",
+      "prisma",
+      "vue-demi"
+    ]
+  },
   "devDependencies": {
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",

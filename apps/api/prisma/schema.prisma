@@ -1,0 +1,174 @@
+// Prisma schema — Storefront platform
+// All tenant-owned tables include a tenant_id column.
+// The tenant-scoped Prisma client (src/lib/tenant-prisma.ts) injects it automatically.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum TenantStatus {
+  active
+  suspended
+  cancelled
+}
+
+// ---------------------------------------------------------------------------
+// Platform-level models (not tenant-owned)
+// ---------------------------------------------------------------------------
+
+/// One row per business that has signed up for the platform.
+model Tenant {
+  id               String       @id @default(uuid())
+  slug             String       @unique
+  name             String
+  status           TenantStatus @default(active)
+  overLimitSince   DateTime?    @map("over_limit_since")
+  suspendedAt      DateTime?    @map("suspended_at")
+  suspensionReason String?      @map("suspension_reason")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  domains    TenantDomain[]
+  staffUsers StaffUser[]
+  roles      Role[]
+  customers  Customer[]
+
+  @@map("tenants")
+}
+
+/// Hostname → tenant mapping. Supports future custom domains.
+model TenantDomain {
+  id         String    @id @default(uuid())
+  tenantId   String    @map("tenant_id")
+  hostname   String    @unique
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  verifiedAt DateTime? @map("verified_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+/// Platform super-admins. Seeded via CLI script; no public signup.
+model PlatformStaff {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_staff")
+}
+
+// ---------------------------------------------------------------------------
+// Tenant-owned models (always scoped by tenant_id)
+// ---------------------------------------------------------------------------
+
+/// RBAC roles scoped to a tenant. Three system roles are seeded on tenant creation.
+model Role {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  name      String
+  isSystem  Boolean  @default(false) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  staffUsers  StaffUser[]
+
+  @@unique([tenantId, name])
+  @@map("roles")
+}
+
+/// Permission strings assigned to roles (e.g. "products:write", "orders:read").
+model RolePermission {
+  roleId     String @map("role_id")
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+  @@map("role_permissions")
+}
+
+/// Tenant staff members (store owner, managers, staff).
+model StaffUser {
+  id                          String    @id @default(uuid())
+  tenantId                    String    @map("tenant_id")
+  email                       String
+  passwordHash                String?   @map("password_hash")
+  name                        String
+  roleId                      String    @map("role_id")
+  isActive                    Boolean   @default(true) @map("is_active")
+  emailVerifiedAt             DateTime? @map("email_verified_at")
+  emailVerificationToken      String?   @map("email_verification_token")
+  emailVerificationExpiresAt  DateTime? @map("email_verification_expires_at")
+  inviteToken                 String?   @map("invite_token")
+  inviteExpiresAt             DateTime? @map("invite_expires_at")
+  createdAt                   DateTime  @default(now()) @map("created_at")
+  updatedAt                   DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([tenantId, email])
+  @@map("staff_users")
+}
+
+/// Shoppers — accounts are per-store (unique per tenant).
+model Customer {
+  id                        String    @id @default(uuid())
+  tenantId                  String    @map("tenant_id")
+  email                     String
+  passwordHash              String?   @map("password_hash")
+  name                      String
+  isActive                  Boolean   @default(true) @map("is_active")
+  emailVerifiedAt           DateTime? @map("email_verified_at")
+  emailVerificationToken    String?   @map("email_verification_token")
+  emailVerificationExpiresAt DateTime? @map("email_verification_expires_at")
+  passwordResetToken        String?   @map("password_reset_token")
+  passwordResetExpiresAt    DateTime? @map("password_reset_expires_at")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  addresses Address[]
+
+  @@unique([tenantId, email])
+  @@map("customers")
+}
+
+/// Saved shipping addresses for customers.
+model Address {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  tenantId   String   @map("tenant_id")
+  label      String?
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  postalCode String?  @map("postal_code")
+  country    String   @default("NP")
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("addresses")
+}
