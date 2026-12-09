@@ -97,6 +97,9 @@ model Tenant {
   paymentConfigs TenantPaymentConfig[]
   themeSettings  ThemeSettings?
   themePages     ThemePage[]
+  pageViews      PageView[]
+  dailyAnalytics DailyAnalytics[]
+  usagePeriods   UsagePeriod[]
 
   @@map("tenants")
 }
@@ -617,4 +620,61 @@ model ThemePage {
   @@unique([tenantId, slug])
   @@index([tenantId])
   @@map("theme_pages")
+}
+
+// ---------------------------------------------------------------------------
+// M6 — Analytics
+// ---------------------------------------------------------------------------
+
+/// Individual page view record. Pruned after 90 days via scheduled job.
+/// visitorId is a hashed / anonymous identifier — never raw IP.
+model PageView {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  visitorId String   @map("visitor_id")
+  path      String
+  referrer  String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, path, createdAt])
+  @@map("page_views")
+}
+
+/// Daily rollup from Redis HyperLogLog + counter into Postgres.
+/// One row per tenant per calendar day (UTC). Written by the BullMQ rollup job.
+model DailyAnalytics {
+  id             String   @id @default(uuid())
+  tenantId       String   @map("tenant_id")
+  date           DateTime @db.Date
+  uniqueVisitors Int      @default(0) @map("unique_visitors")
+  pageViews      Int      @default(0) @map("page_views")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, date])
+  @@index([tenantId, date])
+  @@map("daily_analytics")
+}
+
+/// Monthly billing period for a tenant. Created/updated by the billing job (M7).
+/// uniqueVisitors and pageViews are summed from DailyAnalytics rows in the period.
+model UsagePeriod {
+  id             String   @id @default(uuid())
+  tenantId       String   @map("tenant_id")
+  periodStart    DateTime @map("period_start") @db.Timestamptz
+  periodEnd      DateTime @map("period_end") @db.Timestamptz
+  uniqueVisitors Int      @default(0) @map("unique_visitors")
+  pageViews      Int      @default(0) @map("page_views")
+  salesTotal     Int      @default(0) @map("sales_total")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, periodStart])
+  @@index([tenantId])
+  @@map("usage_periods")
 }

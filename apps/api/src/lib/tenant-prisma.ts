@@ -34,6 +34,10 @@ const TENANT_OWNED_MODELS = new Set([
   'ThemeSettings',
   'ThemeVersion',
   'ThemePage',
+  // M6 — analytics
+  'PageView',
+  'DailyAnalytics',
+  'UsagePeriod',
 ])
 
 /**
