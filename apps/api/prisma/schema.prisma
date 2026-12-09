@@ -33,6 +33,42 @@ enum ProductStatus {
   archived
 }
 
+enum OrderStatus {
+  placed
+  confirmed
+  processing
+  shipped
+  delivered
+  cancelled
+  refunded
+}
+
+enum PaymentStatus {
+  unpaid
+  paid
+  refunded
+  failed
+}
+
+enum PaymentMethod {
+  esewa
+  cod
+}
+
+enum ShipmentStatus {
+  pending
+  processing
+  shipped
+  delivered
+  failed
+}
+
+enum ActorType {
+  customer
+  staff
+  system
+}
+
 // ---------------------------------------------------------------------------
 // Platform-level models (not tenant-owned)
 // ---------------------------------------------------------------------------
@@ -49,13 +85,15 @@ model Tenant {
   createdAt        DateTime     @default(now()) @map("created_at")
   updatedAt        DateTime     @updatedAt @map("updated_at")
 
-  domains     TenantDomain[]
-  staffUsers  StaffUser[]
-  roles       Role[]
-  customers   Customer[]
-  attributes  Attribute[]
-  categories  Category[]
-  products    Product[]
+  domains        TenantDomain[]
+  staffUsers     StaffUser[]
+  roles          Role[]
+  customers      Customer[]
+  attributes     Attribute[]
+  categories     Category[]
+  products       Product[]
+  orders         Order[]
+  paymentConfigs TenantPaymentConfig[]
 
   @@map("tenants")
 }
@@ -161,6 +199,7 @@ model Customer {
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   addresses Address[]
+  orders    Order[]
 
   @@unique([tenantId, email])
   @@map("customers")
@@ -329,9 +368,10 @@ model Variant {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
-  images  VariantImage[]
-  options VariantOption[]
+  product     Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images      VariantImage[]
+  options     VariantOption[]
+  orderItems  OrderItem[]
 
   @@unique([tenantId, sku])
   @@index([productId])
@@ -366,4 +406,156 @@ model VariantOption {
   @@id([variantId, attributeValueId])
   @@index([tenantId])
   @@map("variant_options")
+}
+
+// ---------------------------------------------------------------------------
+// Order models (M4)
+// ---------------------------------------------------------------------------
+
+/// A customer order. orderNumber is sequential per tenant (starting at 1001).
+model Order {
+  id            String        @id @default(uuid())
+  tenantId      String        @map("tenant_id")
+  customerId    String        @map("customer_id")
+  orderNumber   Int           @map("order_number")
+  status        OrderStatus   @default(placed)
+  paymentStatus PaymentStatus @default(unpaid)
+  paymentMethod PaymentMethod
+  subtotal      Int
+  total         Int
+  currency      String        @default("NPR")
+  notes         String?
+  /// eSewa transaction UUID used to identify this order during verification.
+  paymentRef    String?       @map("payment_ref")
+  cancelledAt   DateTime?     @map("cancelled_at")
+  cancelReason  String?       @map("cancel_reason")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer      @relation(fields: [customerId], references: [id])
+  items    OrderItem[]
+  address  OrderAddress?
+  events   OrderEvent[]
+  shipment Shipment?
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([customerId])
+  @@map("orders")
+}
+
+/// Snapshot of a product variant at the time the order was placed.
+model OrderItem {
+  id            String  @id @default(uuid())
+  orderId       String  @map("order_id")
+  tenantId      String  @map("tenant_id")
+  /// Nullable — kept for reference but variant may be deleted later.
+  variantId     String? @map("variant_id")
+  productName   String  @map("product_name")
+  productSlug   String  @map("product_slug")
+  variantSku    String  @map("variant_sku")
+  variantLabel  String  @map("variant_label")
+  imageUrl      String? @map("image_url")
+  unitPrice     Int     @map("unit_price")
+  qty           Int
+  total         Int
+  currency      String  @default("NPR")
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([tenantId])
+  @@map("order_items")
+}
+
+/// Shipping address snapshot stored with the order.
+model OrderAddress {
+  id         String  @id @default(uuid())
+  orderId    String  @unique @map("order_id")
+  name       String
+  phone      String?
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  postalCode String? @map("postal_code")
+  country    String  @default("NP")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_addresses")
+}
+
+/// Audit trail for every order status transition.
+model OrderEvent {
+  id        String      @id @default(uuid())
+  orderId   String      @map("order_id")
+  tenantId  String      @map("tenant_id")
+  status    OrderStatus
+  actorType ActorType
+  actorId   String?     @map("actor_id")
+  note      String?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([tenantId])
+  @@map("order_events")
+}
+
+/// Shipment tracking for an order (ManualDeliveryProvider for now).
+model Shipment {
+  id              String         @id @default(uuid())
+  orderId         String         @unique @map("order_id")
+  tenantId        String         @map("tenant_id")
+  provider        String         @default("manual")
+  trackingNumber  String?        @map("tracking_number")
+  status          ShipmentStatus @default(pending)
+  assignedRiderId String?        @map("assigned_rider_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  order  Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  events ShipmentEvent[]
+
+  @@index([tenantId])
+  @@map("shipments")
+}
+
+/// Audit trail for shipment status changes.
+model ShipmentEvent {
+  id         String         @id @default(uuid())
+  shipmentId String         @map("shipment_id")
+  status     ShipmentStatus
+  note       String?
+  actorType  ActorType
+  actorId    String?        @map("actor_id")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId])
+  @@map("shipment_events")
+}
+
+/// Per-tenant payment method configuration (eSewa merchant credentials, COD toggle).
+model TenantPaymentConfig {
+  id         String        @id @default(uuid())
+  tenantId   String        @map("tenant_id")
+  method     PaymentMethod
+  isEnabled  Boolean       @default(false) @map("is_enabled")
+  /// JSON config: for eSewa { merchantCode, secretKey } — encrypt in M9 hardening.
+  configJson String?       @map("config_json")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, method])
+  @@index([tenantId])
+  @@map("tenant_payment_configs")
 }

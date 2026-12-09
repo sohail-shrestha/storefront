@@ -22,6 +22,14 @@ const TENANT_OWNED_MODELS = new Set([
   'Variant',
   'VariantImage',
   'VariantOption',
+  // M4 — orders
+  'Order',
+  'OrderItem',
+  'OrderAddress',
+  'OrderEvent',
+  'Shipment',
+  'ShipmentEvent',
+  'TenantPaymentConfig',
 ])
 
 /**
