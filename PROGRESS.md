@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M3 — Storefront basics
+- Current milestone: M4 — Checkout and orders
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M4 — Checkout and orders. First task: Prisma schema additions (Order, OrderItem, OrderAddress, OrderEvent models), then Fastify checkout routes (create order from cart, payment stub), and Nuxt checkout page.
+Begin M5 — Theming and page builder. First task: add ThemeSettings model to schema (tokens: logo, favicon, colors, font, borderRadius, buttonStyle), seed 3 templates, implement draft/published version with live preview token.
 
 ## Work in progress
 
-None — M3 is complete. 41 tests pass (28 M1–M2 + 13 new M3). Lint passes (0 errors, 65 warnings only).
+None — M4 is complete. 52 tests pass (41 M1–M3 + 11 new M4). Lint passes (0 errors, 93 warnings only).
 
 ## Milestones
 
@@ -20,7 +20,7 @@ None — M3 is complete. 41 tests pass (28 M1–M2 + 13 new M3). Lint passes (0 
 - [x] M1 — Foundation: tenancy and auth
 - [x] M2 — Catalog
 - [x] M3 — Storefront basics
-- [ ] M4 — Checkout and orders
+- [x] M4 — Checkout and orders
 - [ ] M5 — Theming and page builder
 - [ ] M6 — Analytics
 - [ ] M7 — Plans, billing and suspension
@@ -44,6 +44,19 @@ None — M3 is complete. 41 tests pass (28 M1–M2 + 13 new M3). Lint passes (0 
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M4)
+
+- [x] Prisma schema: Order, OrderItem, OrderAddress, OrderEvent, Shipment, ShipmentEvent, TenantPaymentConfig + enums (OrderStatus, PaymentStatus, PaymentMethod, ShipmentStatus, ActorType) — migration 20261209062723_m4_orders; TENANT_OWNED_MODELS updated
+- [x] Order state machine: canTransition/assertTransition/isTerminal enforcing valid transitions — apps/api/src/modules/orders/order-state-machine.ts
+- [x] PaymentProvider interface + CashOnDeliveryProvider (immediate, COD orders paid on delivery) — apps/api/src/services/payment/
+- [x] EsewaProvider: ePay v2 HMAC-SHA256 signature + server-side status-check API verification, amount mismatch guard — apps/api/src/services/payment/esewa.provider.ts
+- [x] CheckoutService: create order from cart (transactional stock decrement, sequential orderNumber ≥ 1001), eSewa verify (idempotent), customer order history — apps/api/src/modules/orders/checkout.service.ts
+- [x] checkout.routes.ts: POST /sf/checkout, POST /sf/checkout/esewa/verify, GET /customer/orders, GET /customer/orders/:id, GET/PUT /staff/payment-configs
+- [x] OrdersAdminService + ordersAdminRoutes: list/filter orders, to-fulfill view, detail, PATCH status (state machine + COD auto-pay-on-deliver + restock on cancel), create/update shipment — apps/api/src/modules/orders/
+- [x] Nuxt: pages/checkout.vue (address selection, COD/eSewa payment choice, auto-submit eSewa form), pages/checkout/esewa-return.vue (verify + success/fail), pages/order/[id].vue (confirmation + timeline), pages/account/orders.vue (order history)
+- [x] CSS: added .btn-primary + .input component classes — apps/storefront/assets/css/main.css
+- [x] 11 new M4 tests (52 total): state machine, COD provider, eSewa signature, checkout stock decrement, empty cart, insufficient stock — apps/api/src/tests/orders.test.ts
 
 ## Task log (M3)
 
@@ -82,6 +95,11 @@ None — M3 is complete. 41 tests pass (28 M1–M2 + 13 new M3). Lint passes (0 
 - 2026-12-09 — M3 Cart duality: guest cart in `sf_cart` cookie (JSON array); logged-in cart in Redis `cart:{tenantId}:{customerId}` (30-day TTL). `mergeGuestCart()` called on login POSTs guest items to `POST /sf/cart/merge` then clears the cookie.
 - 2026-12-09 — M3 Tenant resolution in Nuxt: Nitro server middleware (runs every request) extracts slug from hostname (`{slug}.{platformBaseDomain}`) or `X-Tenant-Slug` header. Calls `GET /sf/tenant` on the API; sets `event.context.tenant`. Plugin `01.tenant.server.ts` hydrates `useState('tenant')` for SSR→client transfer.
 - 2026-12-09 — M3 Variant unavailability: VariantSelector `isAvailable(attrId, valId)` checks whether any active/in-stock variant exists that matches the hypothetical new selection (keeping all other selected attribute values fixed). Disables the button if no match found.
+- 2026-12-09 — M4 eSewa ePay v2: HMAC-SHA256 of "total_amount=X,transaction_uuid=X,product_code=X" (Base64 output). Test endpoint: rc-epay.esewa.com.np. Status check: rc.esewa.com.np/api/epay/transaction/status/. Amounts in rupee strings "1000.00" (paisa ÷ 100). Server-side status check always performed before marking order paid; redirect data signature also verified.
+- 2026-12-09 — M4 Sequential order numbers: COALESCE(MAX(order_number), 1000) + 1 inside a Prisma transaction. Unique constraint [tenantId, orderNumber] protects against race conditions on the rare case of concurrent orders. Full sequence-per-tenant deferred to M9 if needed.
+- 2026-12-09 — M4 COD payment: orders created as placed+unpaid; paymentStatus auto-set to paid when staff marks status=delivered (in state machine updateStatus). No redirect needed.
+- 2026-12-09 — M4 Stock restock on cancellation: when order moves to cancelled, all OrderItems with non-null variantId get their stock incremented in a transaction. This covers both staff-cancelled and customer-cancelled scenarios.
+- 2026-12-09 — M4 eSewa provider secrets: stored as plain JSON in TenantPaymentConfig.configJson for MVP. Encryption at rest deferred to M9 hardening (noted in schema comment).
 - 2026-12-09 — M3 Storefront lint: `Variant.price` Prisma type is `Int` (not nullable despite schema allowing null) — `no-unnecessary-condition` fires for `price ?? 0`. Removed the `?? 0` fallback since TypeScript considers the type non-null in the query context used. Similarly `z.string().default('NP')` guarantees non-undefined output so the `?? 'NP'` fallback was removed.
 
 ## Known issues / TODO later
@@ -126,7 +144,7 @@ pnpm dev
 # Run checks (all must pass before committing)
 pnpm --filter @storefront/api lint    # 0 errors
 pnpm --filter @storefront/api typecheck
-pnpm --filter @storefront/api test    # 41 tests
+pnpm --filter @storefront/api test    # 52 tests
 pnpm --filter @storefront/admin typecheck
 
 # Seed super-admin (first time only)

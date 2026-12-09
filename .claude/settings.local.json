@@ -7,7 +7,9 @@
       "Bash(pnpm --filter @storefront/api test:*)",
       "Bash(docker compose:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "WebFetch(domain:developer.esewa.com.np)",
+      "WebFetch(domain:www.ujjwalrupakheti.com.np)"
     ]
   }
 }
