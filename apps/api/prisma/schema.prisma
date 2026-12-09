@@ -69,6 +69,20 @@ enum ActorType {
   system
 }
 
+enum SubscriptionStatus {
+  active
+  past_due
+  cancelled
+}
+
+enum InvoiceStatus {
+  draft
+  open
+  paid
+  void
+  uncollectible
+}
+
 // ---------------------------------------------------------------------------
 // Platform-level models (not tenant-owned)
 // ---------------------------------------------------------------------------
@@ -100,6 +114,8 @@ model Tenant {
   pageViews      PageView[]
   dailyAnalytics DailyAnalytics[]
   usagePeriods   UsagePeriod[]
+  subscription   TenantSubscription?
+  invoices       Invoice[]
 
   @@map("tenants")
 }
@@ -677,4 +693,94 @@ model UsagePeriod {
   @@unique([tenantId, periodStart])
   @@index([tenantId])
   @@map("usage_periods")
+}
+
+// ---------------------------------------------------------------------------
+// M7 — Plans, billing and subscription
+// ---------------------------------------------------------------------------
+
+/// A subscription plan offered by the platform (configured by super-admin).
+model Plan {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  description      String?
+  isActive         Boolean  @default(true) @map("is_active")
+  displayOrder     Int      @default(0) @map("display_order")
+  /// Monthly price in NPR paisa (0 = free).
+  priceNPR         Int      @default(0) @map("price_npr")
+  /// Monthly price in USD cents for Stripe (Stripe does not support NPR).
+  priceUSD         Int      @default(0) @map("price_usd")
+  /// Monthly unique-visitor cap (the billing metric).
+  visitorLimit     Int      @map("visitor_limit")
+  /// Optional monthly sales cap in NPR paisa (null = no limit).
+  salesLimit       Int?     @map("sales_limit")
+  pageBuilderEnabled Boolean @default(false) @map("page_builder_enabled")
+  maxStaffUsers    Int      @default(3) @map("max_staff_users")
+  maxProducts      Int      @default(100) @map("max_products")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  subscriptions TenantSubscription[]
+
+  @@map("plans")
+}
+
+/// Links a tenant to their current plan. One per tenant (upserted on plan change).
+model TenantSubscription {
+  id                   String             @id @default(uuid())
+  tenantId             String             @unique @map("tenant_id")
+  planId               String             @map("plan_id")
+  status               SubscriptionStatus @default(active)
+  currentPeriodStart   DateTime           @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd     DateTime           @map("current_period_end") @db.Timestamptz
+  stripeCustomerId     String?            @map("stripe_customer_id")
+  stripeSubscriptionId String?            @map("stripe_subscription_id")
+  cancelledAt          DateTime?          @map("cancelled_at")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan     Plan      @relation(fields: [planId], references: [id])
+  invoices Invoice[]
+
+  @@map("tenant_subscriptions")
+}
+
+/// A monthly subscription invoice for a tenant.
+model Invoice {
+  id            String        @id @default(uuid())
+  tenantId      String        @map("tenant_id")
+  subscriptionId String?      @map("subscription_id")
+  /// Amount due in NPR paisa.
+  amount        Int
+  currency      String        @default("NPR")
+  status        InvoiceStatus @default(open)
+  periodStart   DateTime      @map("period_start") @db.Timestamptz
+  periodEnd     DateTime      @map("period_end") @db.Timestamptz
+  dueDate       DateTime      @map("due_date") @db.Timestamptz
+  paidAt        DateTime?     @map("paid_at")
+  paidBy        String?       @map("paid_by")
+  paymentMethod String?       @map("payment_method")
+  paymentRef    String?       @map("payment_ref")
+  notes         String?
+  stripeInvoiceId String?     @map("stripe_invoice_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription TenantSubscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@map("invoices")
+}
+
+/// Key-value store for platform-wide settings (managed by super-admin).
+/// Values are stored as JSON strings. Sensitive values are encrypted in M9.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
 }
