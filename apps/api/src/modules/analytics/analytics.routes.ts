@@ -20,26 +20,30 @@ export async function analyticsRoutes(server: FastifyInstance): Promise<void> {
   // Public storefront — record a page view
   // -------------------------------------------------------------------------
 
-  server.post('/sf/pageview', async (request, reply) => {
-    if (!request.tenant || !request.tenantPrisma) {
-      return reply.code(404).send({ error: 'Tenant not found' })
-    }
+  server.post(
+    '/sf/pageview',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      if (!request.tenant || !request.tenantPrisma) {
+        return reply.code(404).send({ error: 'Tenant not found' })
+      }
 
-    const ua = (request.headers['user-agent'] as string | undefined) ?? ''
-    if (isBot(ua)) return reply.code(204).send()
+      const ua = (request.headers['user-agent'] as string | undefined) ?? ''
+      if (isBot(ua)) return reply.code(204).send()
 
-    const body = pageViewBody.parse(request.body)
+      const body = pageViewBody.parse(request.body)
 
-    // Resolve visitor ID: use cookie value from body, else derive a fallback hash
-    const dateStr = toDateStr(new Date())
-    const ip = request.ip
-    const visitorId = body.visitorId ?? hashVisitorId(ip, ua, request.tenant.id, dateStr)
+      // Resolve visitor ID: use cookie value from body, else derive a fallback hash
+      const dateStr = toDateStr(new Date())
+      const ip = request.ip
+      const visitorId = body.visitorId ?? hashVisitorId(ip, ua, request.tenant.id, dateStr)
 
-    const svc = new AnalyticsService(request.tenant.id, request.tenantPrisma, server.redis)
-    await svc.trackPageView(visitorId, body.path, body.referrer)
+      const svc = new AnalyticsService(request.tenant.id, request.tenantPrisma, server.redis)
+      await svc.trackPageView(visitorId, body.path, body.referrer)
 
-    return reply.code(204).send()
-  })
+      return reply.code(204).send()
+    },
+  )
 
   // -------------------------------------------------------------------------
   // Staff — analytics dashboard

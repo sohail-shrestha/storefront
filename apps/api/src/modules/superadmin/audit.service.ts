@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../lib/prisma.js'
+import { Prisma } from '@prisma/client'
 
 export interface AuditAction {
   adminId: string
@@ -18,7 +19,7 @@ export class AuditService {
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId ?? null,
-        metadata: entry.metadata ?? null,
+        metadata: (entry.metadata as Prisma.InputJsonValue | undefined) ?? Prisma.DbNull,
       },
     })
   }

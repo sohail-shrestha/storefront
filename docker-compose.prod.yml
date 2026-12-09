@@ -1,0 +1,118 @@
+# Production compose — runs API, Nuxt storefront, Redis, and Caddy reverse proxy
+# on a single Linux VM (~1 GB RAM). Database is an external managed PostgreSQL.
+#
+# Usage:
+#   cp .env .env.prod   # or set environment variables directly
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Prerequisites:
+#   - Set all env vars in .env or export them before running
+#   - DATABASE_URL must point to your managed PostgreSQL instance
+#   - PLATFORM_BASE_DOMAIN must match your actual domain (e.g. storefront.example.com)
+#   - Run migrations before starting: docker compose -f docker-compose.prod.yml exec api pnpm db:migrate
+#
+# Memory footprint (approximate):
+#   redis:       ~30 MB
+#   api:         ~256 MB (NODE_OPTIONS --max-old-space-size=256 set in Dockerfile)
+#   storefront:  ~384 MB (NODE_OPTIONS --max-old-space-size=384 set in Dockerfile)
+#   caddy:       ~25 MB
+#   Total:       ~695 MB — fits a 1 GB VM with headroom for the OS
+
+services:
+  # ---- Redis ----------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: storefront_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  # ---- Fastify API ----------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    container_name: storefront_api
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - '3001'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/health']
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 320m
+
+  # ---- Nuxt storefront (SSR) ------------------------------------------------
+  storefront:
+    build:
+      context: .
+      dockerfile: infra/docker/storefront.Dockerfile
+    container_name: storefront_nuxt
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      API_BASE_URL: http://api:3001
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - '3000'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000']
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 448m
+
+  # ---- Caddy reverse proxy + automatic HTTPS --------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: storefront_caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp' # HTTP/3 (QUIC)
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - storefront
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+volumes:
+  redis_data:
+  caddy_data:
+  caddy_config:

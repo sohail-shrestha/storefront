@@ -45,20 +45,24 @@ export async function customerRoutes(server: FastifyInstance): Promise<void> {
       server.jwt.sign.bind(server.jwt),
     )
 
-  server.post('/auth/customer/signup', async (request, reply) => {
-    const tenant = request.tenant
-    if (!tenant) return reply.status(400).send({ error: 'Tenant not found' })
-    if (tenant.status === 'suspended') {
-      return reply.status(503).send({ error: 'Store temporarily unavailable' })
-    }
+  server.post(
+    '/auth/customer/signup',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const tenant = request.tenant
+      if (!tenant) return reply.status(400).send({ error: 'Tenant not found' })
+      if (tenant.status === 'suspended') {
+        return reply.status(503).send({ error: 'Store temporarily unavailable' })
+      }
 
-    const body = signupSchema.safeParse(request.body)
-    if (!body.success)
-      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+      const body = signupSchema.safeParse(request.body)
+      if (!body.success)
+        return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
 
-    const result = await getService().signup({ tenantId: tenant.id, ...body.data })
-    return reply.status(201).send(result)
-  })
+      const result = await getService().signup({ tenantId: tenant.id, ...body.data })
+      return reply.status(201).send(result)
+    },
+  )
 
   server.get('/auth/customer/verify-email', async (request, reply) => {
     const query = verifySchema.safeParse(request.query)
@@ -67,32 +71,36 @@ export async function customerRoutes(server: FastifyInstance): Promise<void> {
     return reply.send(result)
   })
 
-  server.post('/auth/customer/login', async (request, reply) => {
-    const tenant = request.tenant
-    if (!tenant) return reply.status(400).send({ error: 'Tenant not found' })
-    if (tenant.status === 'suspended') {
-      return reply.status(503).send({ error: 'Store temporarily unavailable' })
-    }
+  server.post(
+    '/auth/customer/login',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const tenant = request.tenant
+      if (!tenant) return reply.status(400).send({ error: 'Tenant not found' })
+      if (tenant.status === 'suspended') {
+        return reply.status(503).send({ error: 'Store temporarily unavailable' })
+      }
 
-    const body = loginSchema.safeParse(request.body)
-    if (!body.success)
-      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+      const body = loginSchema.safeParse(request.body)
+      if (!body.success)
+        return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
 
-    const { accessToken, refreshToken } = await getService().login({
-      tenantId: tenant.id,
-      ...body.data,
-    })
+      const { accessToken, refreshToken } = await getService().login({
+        tenantId: tenant.id,
+        ...body.data,
+      })
 
-    reply.setCookie('customerRefreshToken', refreshToken, {
-      httpOnly: true,
-      path: '/',
-      sameSite: 'lax',
-      secure: process.env['NODE_ENV'] === 'production',
-      maxAge: 7 * 24 * 60 * 60,
-    })
+      reply.setCookie('customerRefreshToken', refreshToken, {
+        httpOnly: true,
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env['NODE_ENV'] === 'production',
+        maxAge: 7 * 24 * 60 * 60,
+      })
 
-    return reply.send({ accessToken })
-  })
+      return reply.send({ accessToken })
+    },
+  )
 
   server.post('/auth/customer/refresh', async (request, reply) => {
     const cookieToken = request.cookies['customerRefreshToken']

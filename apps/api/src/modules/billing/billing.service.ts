@@ -1,5 +1,9 @@
 import type { PrismaClient } from '@prisma/client'
 import type { NotificationService } from '../../services/notification/index.js'
+import { cryptoService } from '../../services/crypto.service.js'
+
+// Keys whose values are encrypted at rest
+const ENCRYPTED_SETTING_KEYS = new Set(['platform_esewa_secret_key', 'platform_stripe_secret_key'])
 
 // ---------------------------------------------------------------------------
 // PlatformSettingService — simple key/value store helper
@@ -10,20 +14,24 @@ export class PlatformSettingService {
 
   async get(key: string, fallback: string): Promise<string> {
     const row = await this.prisma.platformSetting.findUnique({ where: { key } })
-    return row?.value ?? fallback
+    if (!row) return fallback
+    return ENCRYPTED_SETTING_KEYS.has(key) ? cryptoService.decrypt(row.value) : row.value
   }
 
   async set(key: string, value: string): Promise<void> {
+    const stored = ENCRYPTED_SETTING_KEYS.has(key) ? cryptoService.encrypt(value) : value
     await this.prisma.platformSetting.upsert({
       where: { key },
-      create: { key, value },
-      update: { value },
+      create: { key, value: stored },
+      update: { value: stored },
     })
   }
 
   async getAll(): Promise<Record<string, string>> {
     const rows = await this.prisma.platformSetting.findMany()
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]))
+    return Object.fromEntries(
+      rows.map((r) => [r.key, ENCRYPTED_SETTING_KEYS.has(r.key) ? '••••••••' : r.value]),
+    )
   }
 }
 

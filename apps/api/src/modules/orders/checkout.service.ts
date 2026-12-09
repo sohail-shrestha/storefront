@@ -7,6 +7,7 @@ import { EsewaProvider } from '../../services/payment/esewa.provider.js'
 import type { PaymentProvider, PaymentInitResult } from '../../services/payment/payment-provider.js'
 import { assertTransition } from './order-state-machine.js'
 import type { OrderStatus, PaymentStatus, PaymentMethod } from '@prisma/client'
+import { cryptoService } from '../../services/crypto.service.js'
 
 function cartKey(tenantId: string, customerId: string): string {
   return `cart:${tenantId}:${customerId}`
@@ -59,7 +60,7 @@ export class CheckoutService {
     if (!config || !config.configJson) {
       throw Object.assign(new Error('eSewa is not configured for this store'), { statusCode: 400 })
     }
-    const { merchantCode, secretKey } = JSON.parse(config.configJson) as {
+    const { merchantCode, secretKey } = JSON.parse(cryptoService.decrypt(config.configJson)) as {
       merchantCode: string
       secretKey: string
     }

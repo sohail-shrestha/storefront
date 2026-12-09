@@ -34,27 +34,31 @@ export async function superAdminRoutes(server: FastifyInstance): Promise<void> {
   // Auth
   // ---------------------------------------------------------------------------
 
-  server.post('/superadmin/auth/login', async (request, reply) => {
-    const body = loginSchema.safeParse(request.body)
-    if (!body.success) {
-      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
-    }
+  server.post(
+    '/superadmin/auth/login',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const body = loginSchema.safeParse(request.body)
+      if (!body.success) {
+        return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+      }
 
-    const { accessToken, refreshToken } = await getService().login(
-      body.data.email,
-      body.data.password,
-    )
+      const { accessToken, refreshToken } = await getService().login(
+        body.data.email,
+        body.data.password,
+      )
 
-    reply.setCookie('saRefreshToken', refreshToken, {
-      httpOnly: true,
-      path: '/superadmin',
-      sameSite: 'lax',
-      secure: process.env['NODE_ENV'] === 'production',
-      maxAge: 7 * 24 * 60 * 60,
-    })
+      reply.setCookie('saRefreshToken', refreshToken, {
+        httpOnly: true,
+        path: '/superadmin',
+        sameSite: 'lax',
+        secure: process.env['NODE_ENV'] === 'production',
+        maxAge: 7 * 24 * 60 * 60,
+      })
 
-    return reply.send({ accessToken })
-  })
+      return reply.send({ accessToken })
+    },
+  )
 
   server.post('/superadmin/auth/refresh', async (request, reply) => {
     const cookieToken = request.cookies['saRefreshToken']
@@ -116,9 +120,9 @@ export async function superAdminRoutes(server: FastifyInstance): Promise<void> {
     const result = await getService().listTenants({
       page,
       limit,
-      status: q.status,
-      planId: q.planId,
-      search: q.search,
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.planId ? { planId: q.planId } : {}),
+      ...(q.search ? { search: q.search } : {}),
     })
     return reply.send(result)
   })
@@ -153,8 +157,8 @@ export async function superAdminRoutes(server: FastifyInstance): Promise<void> {
       const result = await getAudit().list({
         page,
         limit,
-        entityType: q.entityType,
-        entityId: q.entityId,
+        ...(q.entityType ? { entityType: q.entityType } : {}),
+        ...(q.entityId ? { entityId: q.entityId } : {}),
       })
       return reply.send(result)
     },

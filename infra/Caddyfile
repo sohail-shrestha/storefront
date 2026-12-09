@@ -1,0 +1,40 @@
+# Caddyfile — production reverse proxy for the Storefront platform
+#
+# Replace {$PLATFORM_BASE_DOMAIN} with your domain, e.g. storefront.example.com
+# Caddy fetches TLS certificates from Let's Encrypt automatically.
+#
+# Wildcard cert for tenant subdomains requires DNS-01 challenge.
+# See: https://caddyserver.com/docs/automatic-https#dns-challenge
+# If you use a DNS provider plugin, replace the tls block below with the
+# appropriate caddy-dns/* module configuration.
+
+# API — served at api.{domain}
+api.{$PLATFORM_BASE_DOMAIN} {
+    reverse_proxy api:3001
+    encode gzip
+
+    header {
+        # Remove server fingerprinting
+        -Server
+    }
+}
+
+# Storefront — wildcard for all tenant subdomains
+*.{$PLATFORM_BASE_DOMAIN} {
+    tls {
+        # For wildcard cert: configure DNS-01 challenge here, e.g.:
+        # dns cloudflare {$CF_API_TOKEN}
+    }
+
+    reverse_proxy storefront:3000
+    encode gzip
+
+    header {
+        -Server
+    }
+}
+
+# Platform root domain (optional — redirects to marketing page or default tenant)
+{$PLATFORM_BASE_DOMAIN} {
+    redir https://api.{$PLATFORM_BASE_DOMAIN}/health 302
+}

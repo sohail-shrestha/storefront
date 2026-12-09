@@ -76,12 +76,22 @@ export async function buildServer() {
   await server.register(analyticsRoutes)
   await server.register(billingRoutes)
 
-  // ---- Health check ----
+  // ---- Health checks ----
   server.get('/health', async () => ({
     status: 'ok',
     service: 'api',
     timestamp: new Date().toISOString(),
   }))
+
+  server.get('/ready', async (_request, reply) => {
+    try {
+      await server.prisma.$queryRaw`SELECT 1`
+      await server.redis.ping()
+      return await reply.send({ status: 'ok', db: 'connected', redis: 'connected' })
+    } catch (err) {
+      return reply.status(503).send({ status: 'error', message: String(err) })
+    }
+  })
 
   // ---- Global error handler ----
   server.setErrorHandler(

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CheckoutService } from './checkout.service.js'
 import { requireAuth } from '../../plugins/auth.plugin.js'
+import { cryptoService } from '../../services/crypto.service.js'
 
 const checkoutBodySchema = z.object({
   paymentMethod: z.enum(['cod', 'esewa']),
@@ -52,35 +53,39 @@ export async function checkoutRoutes(server: FastifyInstance): Promise<void> {
 
   // ---- Storefront: checkout (customer) -----------------------------------
 
-  server.post('/sf/checkout', { preHandler: [requireAuth] }, async (request, reply) => {
-    const user = request.jwtUser!
-    if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+  server.post(
+    '/sf/checkout',
+    { preHandler: [requireAuth], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const user = request.jwtUser!
+      if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
 
-    const body = checkoutBodySchema.safeParse(request.body)
-    if (!body.success)
-      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+      const body = checkoutBodySchema.safeParse(request.body)
+      if (!body.success)
+        return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
 
-    const result = await svc(request).createOrder({
-      customerId: user.sub,
-      customerName: user.sub, // name resolved at order creation from customer record
-      paymentMethod: body.data.paymentMethod,
-      address: {
-        name: body.data.address.name,
-        phone: body.data.address.phone,
-        line1: body.data.address.line1,
-        line2: body.data.address.line2,
-        city: body.data.address.city,
-        state: body.data.address.state,
-        postalCode: body.data.address.postalCode,
-        country: body.data.address.country,
-      },
-      notes: body.data.notes,
-      successUrl: body.data.successUrl,
-      failureUrl: body.data.failureUrl,
-    })
+      const result = await svc(request).createOrder({
+        customerId: user.sub,
+        customerName: user.sub, // name resolved at order creation from customer record
+        paymentMethod: body.data.paymentMethod,
+        address: {
+          name: body.data.address.name,
+          phone: body.data.address.phone,
+          line1: body.data.address.line1,
+          line2: body.data.address.line2,
+          city: body.data.address.city,
+          state: body.data.address.state,
+          postalCode: body.data.address.postalCode,
+          country: body.data.address.country,
+        },
+        notes: body.data.notes,
+        successUrl: body.data.successUrl,
+        failureUrl: body.data.failureUrl,
+      })
 
-    return reply.status(201).send(result)
-  })
+      return reply.status(201).send(result)
+    },
+  )
 
   server.post(
     '/sf/checkout/esewa/verify',
@@ -154,7 +159,7 @@ export async function checkoutRoutes(server: FastifyInstance): Promise<void> {
         where: { id: existing.id },
         data: {
           isEnabled,
-          configJson: config ? JSON.stringify(config) : existing.configJson,
+          configJson: config ? cryptoService.encrypt(JSON.stringify(config)) : existing.configJson,
         },
       })
     } else {
@@ -163,7 +168,7 @@ export async function checkoutRoutes(server: FastifyInstance): Promise<void> {
           tenantId: request.tenant!.id,
           method,
           isEnabled,
-          configJson: config ? JSON.stringify(config) : null,
+          configJson: config ? cryptoService.encrypt(JSON.stringify(config)) : null,
         },
       })
     }

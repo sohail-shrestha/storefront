@@ -238,10 +238,7 @@ export class SuperAdminService {
     })
     const owner = ownerRole
       ? await this.prisma.staffUser.findFirst({
-          where: {
-            tenantId,
-            roles: { some: { roleId: ownerRole.id } },
-          },
+          where: { tenantId, roleId: ownerRole.id },
           select: { id: true, email: true, name: true, createdAt: true },
         })
       : null
