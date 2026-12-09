@@ -9,11 +9,13 @@ import redisPlugin from './plugins/redis.plugin.js'
 import notificationPlugin from './plugins/notification.plugin.js'
 import authPlugin from './plugins/auth.plugin.js'
 import tenantPlugin from './plugins/tenant.plugin.js'
+import storagePlugin from './plugins/storage.plugin.js'
 
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { staffRoutes } from './modules/staff/staff.routes.js'
 import { superAdminRoutes } from './modules/superadmin/superadmin.routes.js'
 import { customerRoutes } from './modules/customer/customer.routes.js'
+import { catalogRoutes } from './modules/catalog/catalog.routes.js'
 
 export async function buildServer() {
   const server = Fastify({
@@ -45,6 +47,7 @@ export async function buildServer() {
   await server.register(prismaPlugin)
   await server.register(redisPlugin)
   await server.register(notificationPlugin)
+  await server.register(storagePlugin)
 
   // ---- Auth + tenant context ----
   await server.register(authPlugin)
@@ -55,6 +58,7 @@ export async function buildServer() {
   await server.register(staffRoutes)
   await server.register(superAdminRoutes)
   await server.register(customerRoutes)
+  await server.register(catalogRoutes)
 
   // ---- Health check ----
   server.get('/health', async () => ({

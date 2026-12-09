@@ -6,7 +6,23 @@ import { PrismaClient } from '@prisma/client'
  *
  * Add more here as new tenant-owned models are created in M2+.
  */
-const TENANT_OWNED_MODELS = new Set(['StaffUser', 'Role', 'Customer', 'Address'])
+const TENANT_OWNED_MODELS = new Set([
+  // M1
+  'StaffUser',
+  'Role',
+  'Customer',
+  'Address',
+  // M2 — catalog
+  'Attribute',
+  'AttributeValue',
+  'Category',
+  'Product',
+  'ProductImage',
+  'ProductOption',
+  'Variant',
+  'VariantImage',
+  'VariantOption',
+])
 
 /**
  * Returns a Prisma client extended with a query middleware that automatically
