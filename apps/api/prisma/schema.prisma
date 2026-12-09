@@ -137,15 +137,33 @@ model TenantDomain {
 
 /// Platform super-admins. Seeded via CLI script; no public signup.
 model PlatformStaff {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
   name         String
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  auditLogs    AuditLog[]
 
   @@map("platform_staff")
+}
+
+/// Audit log of super-admin actions (plan changes, suspensions, invoice mark-paid, etc.)
+model AuditLog {
+  id         String    @id @default(uuid())
+  adminId    String    @map("admin_id")
+  admin      PlatformStaff @relation(fields: [adminId], references: [id])
+  action     String    /// e.g. "tenant.suspend", "plan.assign", "invoice.mark_paid"
+  entityType String    @map("entity_type") /// e.g. "tenant", "invoice", "plan"
+  entityId   String?   @map("entity_id")
+  metadata   Json?     /// arbitrary context (reason, planId, amount, etc.)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([adminId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_log")
 }
 
 // ---------------------------------------------------------------------------

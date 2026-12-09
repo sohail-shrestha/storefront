@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M7 — Plans, billing and suspension
+- Current milestone: M8 — Super-Admin panel
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M8 — Super-Admin panel.
+Begin M9 — Hardening and handover.
 
 ## Work in progress
 
-None — M7 is complete. 110 tests pass (96 M1–M6 + 14 new M7). Lint passes (0 errors). Admin typecheck passes.
+None — M8 is complete. 122 tests pass (110 M1–M7 + 12 new M8). Lint passes (0 errors). Admin + superadmin typecheck passes.
 
 ## Milestones
 
@@ -24,7 +24,7 @@ None — M7 is complete. 110 tests pass (96 M1–M6 + 14 new M7). Lint passes (0
 - [x] M5 — Theming and page builder
 - [x] M6 — Analytics
 - [x] M7 — Plans, billing and suspension
-- [ ] M8 — Super-Admin panel
+- [x] M8 — Super-Admin panel
 - [ ] M9 — Hardening and handover
 
 ## Task log (M2)
@@ -44,6 +44,19 @@ None — M7 is complete. 110 tests pass (96 M1–M6 + 14 new M7). Lint passes (0
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M8)
+
+- [x] Prisma schema: AuditLog model (adminId FK to PlatformStaff, action, entityType, entityId?, metadata Json?, createdAt; indexes on adminId, entityType+entityId, createdAt) + migration 20261209090020_m8_audit_log
+- [x] AuditService (log, list with entityType/entityId filters) — apps/api/src/modules/superadmin/audit.service.ts
+- [x] SuperAdminService expanded: getDashboardStats (tenant counts by status, MRR, unpaid invoice count, platform traffic last 30d/MTD), listTenants (search, filter by status/planId, includes plan name + hasUnpaidInvoice flag), getTenantDetail (owner info, plan+sub, usage, invoices, audit log for tenant) — apps/api/src/modules/superadmin/superadmin.service.ts
+- [x] superadmin.routes.ts rewritten: all routes moved here from billing.routes.ts; GET /superadmin/dashboard, GET /superadmin/tenants, GET /superadmin/tenants/:id, GET /superadmin/audit-log; plan CRUD; tenant billing actions (plan assign, suspend, reactivate, mark-paid) — all with audit logging and requireSuperAdmin guard; return added to fix Fastify 5 double-send bug
+- [x] billing.routes.ts cleaned: superadmin endpoints removed (now live in superadmin.routes.ts); only /staff/* routes remain
+- [x] Superadmin SPA setup: eslint.config.js, tailwind.config.js, postcss.config.js, style.css (Tailwind + .btn-primary, .btn-secondary, .btn-danger, .input) — apps/superadmin/
+- [x] Superadmin SPA auth: Pinia auth store (sa_access_token in localStorage), saApiFetch composable, LoginPage.vue wired to POST /superadmin/auth/login — apps/superadmin/src/stores/, composables/, pages/
+- [x] Superadmin SPA layout: App.vue with sidebar nav (Dashboard, Tenants, Plans, Settings, Audit Log) + logout; beforeEach guard redirects unauthenticated to /login; routes for all 6 pages registered — apps/superadmin/src/main.ts, App.vue
+- [x] Superadmin SPA pages: DashboardPage (stats cards, MRR, unpaid, over-limit, platform traffic), TenantsListPage (paginated, search, status filter), TenantDetailPage (owner, plan, usage, invoices with mark-paid, suspend/reactivate/change-plan, suspension info, audit log), PlansPage (list + create/edit modal), SettingsPage (grace days, eSewa credentials), AuditLogPage (paginated, filter by entityType/entityId) — apps/superadmin/src/pages/
+- [x] 12 new M8 tests (122 total): superadmin auth HTTP (login, 401/403 guards, stats), getDashboardStats, listTenants (pagination, status filter, search), AuditService (log+retrieve, entityType filter, HTTP list) — apps/api/src/tests/superadmin.test.ts
 
 ## Task log (M7)
 
@@ -147,6 +160,10 @@ None — M7 is complete. 110 tests pass (96 M1–M6 + 14 new M7). Lint passes (0
 - 2026-12-09 — M7 Free plan: generates a $0 paid invoice each month (for record-keeping). Free-plan tenants never see an open invoice.
 - 2026-12-09 — M7 Suspension lockout: admin SPA navigation guard checks /staff/billing on every route change (60-second cache). If tenant.status === 'suspended', all routes except /billing and /login redirect to /billing.
 - 2026-12-09 — M7 NotificationService used channel 'sms' (not 'console') since NotificationChannel = 'email' | 'sms' | 'push'. ConsoleNotifier handles all channels in dev.
+- 2026-12-09 — M8 Superadmin routes moved out of billing.routes.ts into superadmin.routes.ts. All billing.routes.ts superadmin endpoints were duplicates; removed them to avoid route conflicts.
+- 2026-12-09 — M8 Fastify 5 preHandler double-send: requireSuperAdmin needed `return` before `reply.status(403).send()` to prevent "Reply was already sent" FST_ERR_REP_ALREADY_SENT. Added return throughout all similar guards.
+- 2026-12-09 — M8 AuditLog: written by superadmin.routes.ts for all state-mutating actions (plan.create/update, tenant.plan_assign, tenant.suspend, tenant.reactivate, invoice.mark_paid, settings.update). Not written from staff routes (tenant-side actions not super-admin initiated).
+- 2026-12-09 — M8 Superadmin SPA separate app (apps/superadmin, port 3003) with separate auth (saRefreshToken cookie, sa_access_token localStorage) — completely isolated from tenant admin SPA.
 
 ## Known issues / TODO later
 
@@ -190,7 +207,7 @@ pnpm dev
 # Run checks (all must pass before committing)
 pnpm --filter @storefront/api lint    # 0 errors
 pnpm --filter @storefront/api typecheck
-pnpm --filter @storefront/api test    # 110 tests
+pnpm --filter @storefront/api test    # 122 tests
 pnpm --filter @storefront/admin typecheck
 
 # Seed super-admin (first time only)

@@ -1,6 +1,6 @@
 # Storefront
 
-## Milestones — 80% (8 / 10)
+## Milestones — 90% (9 / 10)
 
 - [x] M0 — Project setup
 - [x] M1 — Foundation: tenancy and auth
@@ -10,5 +10,5 @@
 - [x] M5 — Theming and page builder
 - [x] M6 — Analytics
 - [x] M7 — Plans, billing and suspension
-- [ ] M8 — Super-Admin panel
+- [x] M8 — Super-Admin panel
 - [ ] M9 — Hardening and handover

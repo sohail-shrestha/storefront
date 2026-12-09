@@ -1,0 +1,24 @@
+import { useAuthStore } from '../stores/auth'
+
+const BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? 'http://localhost:3001'
+
+export async function saApiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  const auth = useAuthStore()
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  }
+  if (auth.accessToken) {
+    headers['Authorization'] = `Bearer ${auth.accessToken}`
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers })
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }))
+    throw Object.assign(new Error(body.error ?? 'API error'), { status: res.status, body })
+  }
+
+  if (res.status === 204) return undefined as T
+  return res.json() as Promise<T>
+}
