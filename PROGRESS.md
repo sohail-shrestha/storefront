@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M8 — Super-Admin panel
+- Current milestone: M9 — Hardening and handover
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M9 — Hardening and handover.
+All milestones complete. Project is ready for production deployment review.
 
 ## Work in progress
 
-None — M8 is complete. 122 tests pass (110 M1–M7 + 12 new M8). Lint passes (0 errors). Admin + superadmin typecheck passes.
+None — M9 is complete. 122 tests pass. Lint 0 errors. All typechecks pass.
 
 ## Milestones
 
@@ -25,7 +25,7 @@ None — M8 is complete. 122 tests pass (110 M1–M7 + 12 new M8). Lint passes (
 - [x] M6 — Analytics
 - [x] M7 — Plans, billing and suspension
 - [x] M8 — Super-Admin panel
-- [ ] M9 — Hardening and handover
+- [x] M9 — Hardening and handover
 
 ## Task log (M2)
 
@@ -44,6 +44,17 @@ None — M8 is complete. 122 tests pass (110 M1–M7 + 12 new M8). Lint passes (
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M9)
+
+- [x] CryptoService (AES-256-GCM): encrypts TenantPaymentConfig.configJson (tenant eSewa secrets) and PlatformSetting platform_esewa_secret_key at rest; decrypt is transparent for legacy plaintext values — apps/api/src/services/crypto.service.ts
+- [x] Rate limiting: auth login/signup (10–5/min), checkout POST (20/min), pageview beacon (60/min); applied per-route via @fastify/rate-limit config — auth.routes.ts, customer.routes.ts, superadmin.routes.ts, checkout.routes.ts, analytics.routes.ts
+- [x] GET /ready health endpoint: checks DB ($queryRaw SELECT 1) + Redis (ping) — apps/api/src/server.ts
+- [x] Fixed M8 TypeScript errors: roles→roleId in StaffUser query, exactOptionalPropertyTypes spread pattern for listTenants/auditLog list, AuditLog metadata Prisma.DbNull — superadmin.service.ts, superadmin.routes.ts, audit.service.ts
+- [x] docker-compose.prod.yml: API + Nuxt SSR + Redis + Caddy; memory limits (api:320m, storefront:448m, redis:64m, caddy:64m); depends_on health checks; external managed PostgreSQL — docker-compose.prod.yml, infra/Caddyfile
+- [x] Demo tenant seed: slug=demo, owner=demo@storefront.local/demo123, Free plan assigned, 4 attributes (Size/Color/Finish/Handedness), 2 categories (Clothing/Guitars), 5 products (3 clothing + 2 guitar) with generated variants — apps/api/src/scripts/seed-demo.ts, db:seed:demo script
+- [x] Playwright e2e tests: 12-step signup→product→COD order→delivered flow using Playwright request context against live API; Mailpit auto-verification for email tokens — e2e/flows/signup-to-delivery.spec.ts, playwright.config.ts
+- [x] infra/docs: azure-mvp-deployment.md (VM + Caddy + PostgreSQL Flexible Server + Blob + Static Web Apps), aws-migration.md (ECS Fargate + RDS + ElastiCache + S3/CloudFront + Route 53), delivery-extension.md (DeliveryProvider interface + rider app + courier integration guide) — infra/docs/
 
 ## Task log (M8)
 
@@ -164,6 +175,11 @@ None — M8 is complete. 122 tests pass (110 M1–M7 + 12 new M8). Lint passes (
 - 2026-12-09 — M8 Fastify 5 preHandler double-send: requireSuperAdmin needed `return` before `reply.status(403).send()` to prevent "Reply was already sent" FST_ERR_REP_ALREADY_SENT. Added return throughout all similar guards.
 - 2026-12-09 — M8 AuditLog: written by superadmin.routes.ts for all state-mutating actions (plan.create/update, tenant.plan_assign, tenant.suspend, tenant.reactivate, invoice.mark_paid, settings.update). Not written from staff routes (tenant-side actions not super-admin initiated).
 - 2026-12-09 — M8 Superadmin SPA separate app (apps/superadmin, port 3003) with separate auth (saRefreshToken cookie, sa_access_token localStorage) — completely isolated from tenant admin SPA.
+
+- 2026-12-09 — M9 CryptoService: AES-256-GCM with APP_ENCRYPTION_KEY (base64 32-byte). Values prefixed with "enc:" to distinguish from legacy plaintext; decrypt passes through unencrypted values transparently for zero-downtime migration.
+- 2026-12-09 — M9 getAll() for PlatformSettingService: encrypted keys return "••••••••" in the superadmin settings API response so the UI can show a placeholder without exposing the ciphertext.
+- 2026-12-09 — M9 Playwright e2e: uses request context (not browser) against the running API. Email verification auto-fetched from Mailpit REST API when available; steps that require verified accounts skip gracefully when Mailpit is not running.
+- 2026-12-09 — M9 docker-compose.prod.yml uses infra/Caddyfile with PLATFORM_BASE_DOMAIN env var. Wildcard cert requires DNS-01 challenge (Caddy DNS plugin); documented in azure-mvp-deployment.md. API and Nuxt communicate on the Docker internal network (api:3001, storefront:3000); only Caddy exposes ports 80/443.
 
 ## Known issues / TODO later
 
