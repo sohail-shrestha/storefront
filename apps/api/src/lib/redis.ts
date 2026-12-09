@@ -19,3 +19,15 @@ export function getRedisClient(): Redis {
 }
 
 export { Redis }
+
+/** Connection options for BullMQ (parsed from REDIS_URL). */
+export function getRedisConnectionOptions(): { host: string; port: number; password?: string } {
+  const url = process.env['REDIS_URL'] ?? 'redis://localhost:6379'
+  const parsed = new URL(url)
+  const opts: { host: string; port: number; password?: string } = {
+    host: parsed.hostname,
+    port: parseInt(parsed.port || '6379', 10),
+  }
+  if (parsed.password) opts.password = parsed.password
+  return opts
+}

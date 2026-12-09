@@ -10,6 +10,7 @@ import notificationPlugin from './plugins/notification.plugin.js'
 import authPlugin from './plugins/auth.plugin.js'
 import tenantPlugin from './plugins/tenant.plugin.js'
 import storagePlugin from './plugins/storage.plugin.js'
+import analyticsPlugin from './plugins/analytics.plugin.js'
 
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { staffRoutes } from './modules/staff/staff.routes.js'
@@ -20,6 +21,7 @@ import { storefrontRoutes } from './modules/storefront/storefront.routes.js'
 import { checkoutRoutes } from './modules/orders/checkout.routes.js'
 import { ordersAdminRoutes } from './modules/orders/orders-admin.routes.js'
 import { themeRoutes } from './modules/theme/theme.routes.js'
+import { analyticsRoutes } from './modules/analytics/analytics.routes.js'
 
 export async function buildServer() {
   const server = Fastify({
@@ -52,6 +54,7 @@ export async function buildServer() {
   await server.register(redisPlugin)
   await server.register(notificationPlugin)
   await server.register(storagePlugin)
+  await server.register(analyticsPlugin)
 
   // ---- Auth + tenant context ----
   await server.register(authPlugin)
@@ -67,6 +70,7 @@ export async function buildServer() {
   await server.register(checkoutRoutes)
   await server.register(ordersAdminRoutes)
   await server.register(themeRoutes)
+  await server.register(analyticsRoutes)
 
   // ---- Health check ----
   server.get('/health', async () => ({
