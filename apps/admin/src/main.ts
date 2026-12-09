@@ -39,6 +39,10 @@ const router = createRouter({
       path: '/theme/pages',
       component: () => import('./pages/theme/PageBuilderPage.vue'),
     },
+    {
+      path: '/analytics',
+      component: () => import('./pages/analytics/AnalyticsPage.vue'),
+    },
   ],
 })
 

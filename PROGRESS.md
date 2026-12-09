@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M5 — Theming and page builder
+- Current milestone: M6 — Analytics
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M6 — Analytics. First task: add analytics schema (PageView, UniqueVisitorSession, UsagePeriod), emit page-view events from /sf/tenant route, aggregate unique visitors.
+Begin M7 — Plans, billing and suspension. First task: add Plan, Subscription, Invoice, InvoicePayment models to schema.
 
 ## Work in progress
 
-None — M5 is complete. 78 tests pass (52 M1–M4 + 26 new M5). Lint passes (0 errors). Admin typecheck passes. theme-engine package builds cleanly.
+None — M6 is complete. 96 tests pass (78 M1–M5 + 18 new M6). Lint passes (0 errors). Admin typecheck passes.
 
 ## Milestones
 
@@ -22,7 +22,7 @@ None — M5 is complete. 78 tests pass (52 M1–M4 + 26 new M5). Lint passes (0 
 - [x] M3 — Storefront basics
 - [x] M4 — Checkout and orders
 - [x] M5 — Theming and page builder
-- [ ] M6 — Analytics
+- [x] M6 — Analytics
 - [ ] M7 — Plans, billing and suspension
 - [ ] M8 — Super-Admin panel
 - [ ] M9 — Hardening and handover
@@ -44,6 +44,17 @@ None — M5 is complete. 78 tests pass (52 M1–M4 + 26 new M5). Lint passes (0 
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M6)
+
+- [x] Prisma schema: PageView (path, visitorId, referrer, createdAt), DailyAnalytics (date, uniqueVisitors, pageViews — daily rollup), UsagePeriod (monthly billing period) + migration 20261209083350_m6_analytics; TENANT_OWNED_MODELS updated
+- [x] AnalyticsService: trackPageView (Redis HyperLogLog PFADD + INCR + Postgres insert), rollupDay (Redis → DailyAnalytics upsert, idempotent), getStats (last N days + live Redis for today), getTopPages (groupBy PageView), getCurrentUsage (current calendar month) — apps/api/src/modules/analytics/analytics.service.ts
+- [x] analytics.utils.ts: isBot (UA regex), hashVisitorId (SHA-256 of IP+UA+tenantId+date, 32-char hex), toDateStr, uvKey, pvKey
+- [x] BullMQ: installed bullmq; analyticsPlugin registers queue + worker + repeatable job (cron 00:05 UTC daily rollup); getRedisConnectionOptions() added to redis.ts — apps/api/src/plugins/analytics.plugin.ts
+- [x] analytics.routes.ts: POST /sf/pageview (public, bot-filtered, visitor cookie fallback), GET /staff/analytics, GET /staff/analytics/top-pages, GET /staff/analytics/usage, POST /staff/analytics/rollup (manual trigger); registered in server.ts
+- [x] Nuxt storefront: 04.analytics.client.ts plugin (sf_vid first-party cookie, fires pageview on first load + router.afterEach for client navigations, swallows errors)
+- [x] Admin UI: AnalyticsPage.vue (period selector 7/30/90 days, totals cards, current-month usage, daily table, top pages table); /analytics route added to main.ts
+- [x] 18 new M6 tests (96 total): isBot (5), hashVisitorId (4), trackPageView (3), rollupDay (2), getStats (3), getTopPages (2), getCurrentUsage (1) — apps/api/src/tests/analytics.test.ts
 
 ## Task log (M5)
 
@@ -115,6 +126,10 @@ None — M5 is complete. 78 tests pass (52 M1–M4 + 26 new M5). Lint passes (0 
 - 2026-12-09 — M5 CSS variables: tokensToCssVars outputs hex values (#rrggbb) not RGB channels, for compatibility with Tailwind's color config (primary: 'var(--color-primary)'). The RGB-channel pattern would require Tailwind config changes.
 - 2026-12-09 — M5 Preview token: implemented as a Redis-backed opaque token (15-min TTL) rather than a JWT, to avoid extending JwtPayload with a preview type. Storefront checks GET /sf/theme?preview=TOKEN and returns draft theme when the token is valid for the requesting tenant.
 - 2026-12-09 — M5 Page builder gate: pageBuilderEnabled field on Tenant (default false). The requirePageBuilder preHandler checks this field. Enabling it is done by super-admin or via plan feature flags (M7 will wire this to the plan's feature flags).
+- 2026-12-09 — M6 Unique visitor counting: Redis HyperLogLog (PFADD/PFCOUNT) per tenant per day for unique visitors; Redis INCR for page views. Daily BullMQ job (00:05 UTC) rolls both into DailyAnalytics table. HyperLogLog ~±0.81% error acceptable for billing approximation.
+- 2026-12-09 — M6 Visitor ID: first-party cookie `sf_vid` (UUID, 1-year TTL) set by the Nuxt analytics plugin. Fallback: SHA-256(IP+UA+tenantId+date).slice(32) so raw IP is never persisted. The visitorId stored in PageView is the cookie value or the hash.
+- 2026-12-09 — M6 getStats today data: today's row comes from live Redis (not Postgres) since the rollup runs at 00:05. The stats API merges Postgres DailyAnalytics with live Redis for today using Math.max to avoid double-counting if rollup ran mid-day.
+- 2026-12-09 — M6 BullMQ: installed bullmq for the daily rollup repeatable job. getRedisConnectionOptions() added to redis.ts parsing REDIS_URL for BullMQ connection. Worker and queue are closed on Fastify onClose hook.
 
 ## Known issues / TODO later
 
