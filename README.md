@@ -1,6 +1,6 @@
-## Milestones
+# Storefront
 
-**Progress: 60% (6 / 10)**
+## Milestones — 60% (6 / 10)
 
 - [x] M0 — Project setup
 - [x] M1 — Foundation: tenancy and auth
