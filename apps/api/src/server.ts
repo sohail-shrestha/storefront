@@ -17,6 +17,8 @@ import { superAdminRoutes } from './modules/superadmin/superadmin.routes.js'
 import { customerRoutes } from './modules/customer/customer.routes.js'
 import { catalogRoutes } from './modules/catalog/catalog.routes.js'
 import { storefrontRoutes } from './modules/storefront/storefront.routes.js'
+import { checkoutRoutes } from './modules/orders/checkout.routes.js'
+import { ordersAdminRoutes } from './modules/orders/orders-admin.routes.js'
 
 export async function buildServer() {
   const server = Fastify({
@@ -61,6 +63,8 @@ export async function buildServer() {
   await server.register(customerRoutes)
   await server.register(catalogRoutes)
   await server.register(storefrontRoutes)
+  await server.register(checkoutRoutes)
+  await server.register(ordersAdminRoutes)
 
   // ---- Health check ----
   server.get('/health', async () => ({
