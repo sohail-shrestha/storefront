@@ -30,6 +30,10 @@ const TENANT_OWNED_MODELS = new Set([
   'Shipment',
   'ShipmentEvent',
   'TenantPaymentConfig',
+  // M5 — theme + page builder
+  'ThemeSettings',
+  'ThemeVersion',
+  'ThemePage',
 ])
 
 /**

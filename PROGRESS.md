@@ -2,17 +2,17 @@
 
 ## Current status
 
-- Current milestone: M4 — Checkout and orders
+- Current milestone: M5 — Theming and page builder
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M5 — Theming and page builder. First task: add ThemeSettings model to schema (tokens: logo, favicon, colors, font, borderRadius, buttonStyle), seed 3 templates, implement draft/published version with live preview token.
+Begin M6 — Analytics. First task: add analytics schema (PageView, UniqueVisitorSession, UsagePeriod), emit page-view events from /sf/tenant route, aggregate unique visitors.
 
 ## Work in progress
 
-None — M4 is complete. 52 tests pass (41 M1–M3 + 11 new M4). Lint passes (0 errors, 93 warnings only).
+None — M5 is complete. 78 tests pass (52 M1–M4 + 26 new M5). Lint passes (0 errors). Admin typecheck passes. theme-engine package builds cleanly.
 
 ## Milestones
 
@@ -21,7 +21,7 @@ None — M4 is complete. 52 tests pass (41 M1–M3 + 11 new M4). Lint passes (0 
 - [x] M2 — Catalog
 - [x] M3 — Storefront basics
 - [x] M4 — Checkout and orders
-- [ ] M5 — Theming and page builder
+- [x] M5 — Theming and page builder
 - [ ] M6 — Analytics
 - [ ] M7 — Plans, billing and suspension
 - [ ] M8 — Super-Admin panel
@@ -44,6 +44,16 @@ None — M4 is complete. 52 tests pass (41 M1–M3 + 11 new M4). Lint passes (0 
 - [x] Admin UI: auth store (Pinia) + apiFetch composable — apps/admin/src/stores/auth.ts, composables/useApi.ts
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
+
+## Task log (M5)
+
+- [x] Prisma schema: ThemeSettings (draft+published tokens, templateId), ThemeVersion (last 10 snapshots), ThemePage (draft+published sections JSON), pageBuilderEnabled on Tenant — migration 20261209073826_m5_theme; TENANT_OWNED_MODELS updated
+- [x] packages/theme-engine: section schemas for all 8 types (hero, featured_products, category_grid, banner, image_text, testimonials, rich_text, newsletter); 3 template presets (default/boutique/bold); TEMPLATE_PRESETS/SECTION_LABELS exports; tokensToCssVars updated to output hex values compatible with Tailwind's var() color config
+- [x] ThemeService: getDraftTheme, getPublishedTheme, saveDraftTokens, publishTheme (versions pruned to 10), restoreVersion, full page CRUD (createPage, getPage, updatePage, deletePage, publishPage, getPageBySlug) — apps/api/src/modules/theme/theme.service.ts
+- [x] theme.routes.ts: GET /sf/theme (public, with ?preview=TOKEN draft mode), GET /sf/pages/:slug, GET/PUT /staff/theme, POST /staff/theme/publish, POST /staff/theme/restore/:versionId, GET /staff/theme/preview-token (Redis-backed 15-min opaque token), full /staff/pages CRUD gated by pageBuilderEnabled — apps/api/src/modules/theme/theme.routes.ts
+- [x] Nuxt storefront: 03.theme.server.ts plugin (SSR theme fetch → useState('theme')); useTheme() composable (cssVars, googleFontUrl, templateId); default.vue updated to use useTheme(); 2 new template layouts (boutique.vue, bold.vue); Google Fonts preconnect in nuxt.config.ts
+- [x] Admin UI: ThemePage.vue (color pickers, font selector, border radius, button style, template switcher, draft save, publish, preview link, version history restore, page builder gate); PageBuilderPage.vue (pages list, create/delete/publish); routes registered in main.ts; .btn-primary/.btn-secondary/.input classes added to style.css
+- [x] 26 new M5 tests (78 total): tokensToCssVars, section schema validation, template presets, ThemeService draft/publish/restore, page CRUD — apps/api/src/tests/theme.test.ts
 
 ## Task log (M4)
 
@@ -101,6 +111,10 @@ None — M4 is complete. 52 tests pass (41 M1–M3 + 11 new M4). Lint passes (0 
 - 2026-12-09 — M4 Stock restock on cancellation: when order moves to cancelled, all OrderItems with non-null variantId get their stock incremented in a transaction. This covers both staff-cancelled and customer-cancelled scenarios.
 - 2026-12-09 — M4 eSewa provider secrets: stored as plain JSON in TenantPaymentConfig.configJson for MVP. Encryption at rest deferred to M9 hardening (noted in schema comment).
 - 2026-12-09 — M3 Storefront lint: `Variant.price` Prisma type is `Int` (not nullable despite schema allowing null) — `no-unnecessary-condition` fires for `price ?? 0`. Removed the `?? 0` fallback since TypeScript considers the type non-null in the query context used. Similarly `z.string().default('NP')` guarantees non-undefined output so the `?? 'NP'` fallback was removed.
+
+- 2026-12-09 — M5 CSS variables: tokensToCssVars outputs hex values (#rrggbb) not RGB channels, for compatibility with Tailwind's color config (primary: 'var(--color-primary)'). The RGB-channel pattern would require Tailwind config changes.
+- 2026-12-09 — M5 Preview token: implemented as a Redis-backed opaque token (15-min TTL) rather than a JWT, to avoid extending JwtPayload with a preview type. Storefront checks GET /sf/theme?preview=TOKEN and returns draft theme when the token is valid for the requesting tenant.
+- 2026-12-09 — M5 Page builder gate: pageBuilderEnabled field on Tenant (default false). The requirePageBuilder preHandler checks this field. Enabling it is done by super-admin or via plan feature flags (M7 will wire this to the plan's feature flags).
 
 ## Known issues / TODO later
 

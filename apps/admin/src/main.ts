@@ -31,6 +31,14 @@ const router = createRouter({
       path: '/catalog/products/:id',
       component: () => import('./pages/catalog/ProductEditPage.vue'),
     },
+    {
+      path: '/theme',
+      component: () => import('./pages/theme/ThemePage.vue'),
+    },
+    {
+      path: '/theme/pages',
+      component: () => import('./pages/theme/PageBuilderPage.vue'),
+    },
   ],
 })
 

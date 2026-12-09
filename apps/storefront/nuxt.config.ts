@@ -24,6 +24,12 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  app: {
+    head: {
+      link: [{ rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    },
+  },
+
   postcss: {
     plugins: {
       tailwindcss: {},

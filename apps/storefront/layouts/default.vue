@@ -112,11 +112,9 @@ function submitSearch() {
   void router.push({ path: '/search', query: { q: searchQuery.value.trim() } })
 }
 
-// Default theme CSS variables — M5 will override these from tenant settings
-const themeVars = computed(() => ({
-  '--color-primary': '#2563eb',
-  '--color-primary-hover': '#1d4ed8',
-  '--color-secondary': '#64748b',
-  '--color-accent': '#f59e0b',
-}))
+const { cssVars: themeVars, googleFontUrl } = useTheme()
+
+useHead({
+  link: computed(() => [{ rel: 'stylesheet', href: googleFontUrl.value }]),
+})
 </script>

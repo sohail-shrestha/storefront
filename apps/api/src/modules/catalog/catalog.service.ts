@@ -70,7 +70,7 @@ export class AttributeService {
   async update(id: string, data: z.infer<typeof updateAttributeSchema>) {
     return this.db.attribute.update({
       where: { id },
-      data: compact({ name: data.name, type: data.type }),
+      data: compact({ name: data.name, type: data.type }) as any,
       include: { values: true },
     })
   }
@@ -93,7 +93,11 @@ export class AttributeService {
   async updateValue(id: string, data: z.infer<typeof updateAttributeValueSchema>) {
     return this.db.attributeValue.update({
       where: { id },
-      data: compact({ value: data.value, colorHex: data.colorHex, sortOrder: data.sortOrder }),
+      data: compact({
+        value: data.value,
+        colorHex: data.colorHex,
+        sortOrder: data.sortOrder,
+      }) as any,
     })
   }
 

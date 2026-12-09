@@ -75,15 +75,16 @@ enum ActorType {
 
 /// One row per business that has signed up for the platform.
 model Tenant {
-  id               String       @id @default(uuid())
-  slug             String       @unique
-  name             String
-  status           TenantStatus @default(active)
-  overLimitSince   DateTime?    @map("over_limit_since")
-  suspendedAt      DateTime?    @map("suspended_at")
-  suspensionReason String?      @map("suspension_reason")
-  createdAt        DateTime     @default(now()) @map("created_at")
-  updatedAt        DateTime     @updatedAt @map("updated_at")
+  id                  String       @id @default(uuid())
+  slug                String       @unique
+  name                String
+  status              TenantStatus @default(active)
+  overLimitSince      DateTime?    @map("over_limit_since")
+  suspendedAt         DateTime?    @map("suspended_at")
+  suspensionReason    String?      @map("suspension_reason")
+  pageBuilderEnabled  Boolean      @default(false) @map("page_builder_enabled")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
 
   domains        TenantDomain[]
   staffUsers     StaffUser[]
@@ -94,6 +95,8 @@ model Tenant {
   products       Product[]
   orders         Order[]
   paymentConfigs TenantPaymentConfig[]
+  themeSettings  ThemeSettings?
+  themePages     ThemePage[]
 
   @@map("tenants")
 }
@@ -558,4 +561,60 @@ model TenantPaymentConfig {
   @@unique([tenantId, method])
   @@index([tenantId])
   @@map("tenant_payment_configs")
+}
+
+// ---------------------------------------------------------------------------
+// M5 — Theme, page builder
+// ---------------------------------------------------------------------------
+
+/// Per-tenant theme settings: tokens (colors, fonts, etc.) and active template.
+/// draft* fields hold unpublished edits; published* fields are live on the storefront.
+model ThemeSettings {
+  id              String   @id @default(uuid())
+  tenantId        String   @unique @map("tenant_id")
+  templateId      String   @default("default") @map("template_id")
+  draftTokens     String   @default("{}") @map("draft_tokens")
+  publishedTokens String   @default("{}") @map("published_tokens")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  versions ThemeVersion[]
+
+  @@map("theme_settings")
+}
+
+/// Version snapshot created on every publish action (last 10 kept).
+model ThemeVersion {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  themeId     String   @map("theme_id")
+  templateId  String   @map("template_id")
+  tokens      String   // JSON snapshot of tokens at publish time
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  theme ThemeSettings @relation(fields: [themeId], references: [id], onDelete: Cascade)
+
+  @@index([themeId])
+  @@index([tenantId])
+  @@map("theme_versions")
+}
+
+/// Custom page stored as an ordered JSON array of section objects.
+/// slug "home" maps to the storefront home page.
+model ThemePage {
+  id                String   @id @default(uuid())
+  tenantId          String   @map("tenant_id")
+  slug              String
+  title             String
+  draftSections     String   @default("[]") @map("draft_sections")
+  publishedSections String   @default("[]") @map("published_sections")
+  isPublished       Boolean  @default(false) @map("is_published")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("theme_pages")
 }
