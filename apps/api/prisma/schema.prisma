@@ -21,6 +21,18 @@ enum TenantStatus {
   cancelled
 }
 
+enum AttributeType {
+  text
+  color
+  number
+}
+
+enum ProductStatus {
+  draft
+  active
+  archived
+}
+
 // ---------------------------------------------------------------------------
 // Platform-level models (not tenant-owned)
 // ---------------------------------------------------------------------------
@@ -37,10 +49,13 @@ model Tenant {
   createdAt        DateTime     @default(now()) @map("created_at")
   updatedAt        DateTime     @updatedAt @map("updated_at")
 
-  domains    TenantDomain[]
-  staffUsers StaffUser[]
-  roles      Role[]
-  customers  Customer[]
+  domains     TenantDomain[]
+  staffUsers  StaffUser[]
+  roles       Role[]
+  customers   Customer[]
+  attributes  Attribute[]
+  categories  Category[]
+  products    Product[]
 
   @@map("tenants")
 }
@@ -171,4 +186,184 @@ model Address {
 
   @@index([tenantId])
   @@map("addresses")
+}
+
+// ---------------------------------------------------------------------------
+// Catalog models (M2)
+// ---------------------------------------------------------------------------
+
+/// Tenant-defined product attributes (e.g. Size, Color, Finish).
+model Attribute {
+  id        String        @id @default(uuid())
+  tenantId  String        @map("tenant_id")
+  name      String
+  type      AttributeType @default(text)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  values   AttributeValue[]
+  options  ProductOption[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("attributes")
+}
+
+/// Possible values for an attribute (e.g. S, M, L for Size; #FF0000 for Red).
+model AttributeValue {
+  id          String   @id @default(uuid())
+  attributeId String   @map("attribute_id")
+  tenantId    String   @map("tenant_id")
+  value       String
+  colorHex    String?  @map("color_hex")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  attribute      Attribute      @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variantOptions VariantOption[]
+
+  @@unique([attributeId, value])
+  @@index([tenantId])
+  @@map("attribute_values")
+}
+
+/// Product category — supports a nested tree via self-relation.
+model Category {
+  id          String    @id @default(uuid())
+  tenantId    String    @map("tenant_id")
+  name        String
+  slug        String
+  description String?
+  parentId    String?   @map("parent_id")
+  imageKey    String?   @map("image_key")
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("categories")
+}
+
+/// A product in the catalog. Products without options get one default variant.
+model Product {
+  id             String        @id @default(uuid())
+  tenantId       String        @map("tenant_id")
+  categoryId     String?       @map("category_id")
+  name           String
+  slug           String
+  description    String?
+  status         ProductStatus @default(draft)
+  basePrice      Int           @default(0) @map("base_price")
+  currency       String        @default("NPR")
+  seoTitle       String?       @map("seo_title")
+  seoDescription String?       @map("seo_description")
+  seoKeywords    String?       @map("seo_keywords")
+  tags           String[]      @default([])
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category Category?       @relation(fields: [categoryId], references: [id])
+  images   ProductImage[]
+  options  ProductOption[]
+  variants Variant[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@map("products")
+}
+
+/// Images attached to a product (storage key only; URL built from ASSET_BASE_URL).
+model ProductImage {
+  id         String   @id @default(uuid())
+  productId  String   @map("product_id")
+  tenantId   String   @map("tenant_id")
+  storageKey String   @map("storage_key")
+  altText    String?  @map("alt_text")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+/// Which attributes a product uses to define its variants.
+model ProductOption {
+  id          String   @id @default(uuid())
+  productId   String   @map("product_id")
+  tenantId    String   @map("tenant_id")
+  attributeId String   @map("attribute_id")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute Attribute @relation(fields: [attributeId], references: [id])
+
+  @@unique([productId, attributeId])
+  @@index([tenantId])
+  @@map("product_options")
+}
+
+/// A specific product variant (combination of attribute values).
+model Variant {
+  id             String   @id @default(uuid())
+  productId      String   @map("product_id")
+  tenantId       String   @map("tenant_id")
+  sku            String
+  price          Int?
+  compareAtPrice Int?     @map("compare_at_price")
+  currency       String   @default("NPR")
+  stockQty       Int      @default(0) @map("stock_qty")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images  VariantImage[]
+  options VariantOption[]
+
+  @@unique([tenantId, sku])
+  @@index([productId])
+  @@map("variants")
+}
+
+/// Images attached to a specific variant.
+model VariantImage {
+  id         String   @id @default(uuid())
+  variantId  String   @map("variant_id")
+  tenantId   String   @map("tenant_id")
+  storageKey String   @map("storage_key")
+  altText    String?  @map("alt_text")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  variant Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId])
+  @@map("variant_images")
+}
+
+/// The specific attribute value a variant has for each of the product's options.
+model VariantOption {
+  variantId        String @map("variant_id")
+  attributeValueId String @map("attribute_value_id")
+  tenantId         String @map("tenant_id")
+
+  variant        Variant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeValue AttributeValue @relation(fields: [attributeValueId], references: [id])
+
+  @@id([variantId, attributeValueId])
+  @@index([tenantId])
+  @@map("variant_options")
 }
