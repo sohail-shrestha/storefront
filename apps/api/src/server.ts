@@ -16,6 +16,7 @@ import { staffRoutes } from './modules/staff/staff.routes.js'
 import { superAdminRoutes } from './modules/superadmin/superadmin.routes.js'
 import { customerRoutes } from './modules/customer/customer.routes.js'
 import { catalogRoutes } from './modules/catalog/catalog.routes.js'
+import { storefrontRoutes } from './modules/storefront/storefront.routes.js'
 
 export async function buildServer() {
   const server = Fastify({
@@ -59,6 +60,7 @@ export async function buildServer() {
   await server.register(superAdminRoutes)
   await server.register(customerRoutes)
   await server.register(catalogRoutes)
+  await server.register(storefrontRoutes)
 
   // ---- Health check ----
   server.get('/health', async () => ({

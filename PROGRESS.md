@@ -2,24 +2,24 @@
 
 ## Current status
 
-- Current milestone: M2 — Catalog
+- Current milestone: M3 — Storefront basics
 - Status: waiting for review
 - Last updated: 2026-12-09
 
 ## Next step (exact)
 
-Begin M3 — Storefront basics. First task: scaffold the Nuxt 3 storefront with tenant resolution (reading the tenant from the request via TenantResolver), set up one default template, and add home/category/search/product pages with the variant selector.
+Begin M4 — Checkout and orders. First task: Prisma schema additions (Order, OrderItem, OrderAddress, OrderEvent models), then Fastify checkout routes (create order from cart, payment stub), and Nuxt checkout page.
 
 ## Work in progress
 
-None — M2 is complete. 28 tests pass. Docker Compose verified. Lint passes (0 errors, warnings only).
+None — M3 is complete. 41 tests pass (28 M1–M2 + 13 new M3). Lint passes (0 errors, 65 warnings only).
 
 ## Milestones
 
 - [x] M0 — Project setup
 - [x] M1 — Foundation: tenancy and auth
 - [x] M2 — Catalog
-- [ ] M3 — Storefront basics
+- [x] M3 — Storefront basics
 - [ ] M4 — Checkout and orders
 - [ ] M5 — Theming and page builder
 - [ ] M6 — Analytics
@@ -45,6 +45,23 @@ None — M2 is complete. 28 tests pass. Docker Compose verified. Lint passes (0 
 - [x] Admin UI catalog pages: AttributesPage, CategoriesPage, ProductsPage, ProductEditPage — apps/admin/src/pages/catalog/
 - [x] Router updated with 4 catalog routes — apps/admin/src/main.ts
 
+## Task log (M3)
+
+- [x] API: StorefrontService + storefrontRoutes (`GET /sf/tenant`, `/sf/categories`, `/sf/products`, `/sf/products/:slug`, `/sf/search`, `/sf/cart`, cart mutations) — apps/api/src/modules/storefront/
+- [x] API: Customer address CRUD (list/create/update/delete/set-default) added to CustomerService + customerRoutes — apps/api/src/modules/customer/
+- [x] Nuxt: `@pinia/nuxt` module, Tailwind PostCSS config, tailwind.config.js — apps/storefront/
+- [x] Nuxt: Nitro tenant middleware (hostname/header slug extraction → GET /sf/tenant), server plugin to populate `useState('tenant')` — apps/storefront/server/middleware/tenant.ts, plugins/01.tenant.server.ts
+- [x] Nuxt: `useTenant()` and `useApi()` composables; `useApi` attaches `X-Tenant-Slug` + Bearer token headers — apps/storefront/composables/
+- [x] Nuxt: Pinia `customer` store (login/register/logout/refresh/init) + `cart` store (cookie guest / Redis logged-in, merge on login) — apps/storefront/stores/
+- [x] Nuxt: `auth` route middleware (redirects unauthenticated to /account/login) — apps/storefront/middleware/auth.ts
+- [x] Nuxt: default layout (header with logo, search, account icon, cart badge; footer) — apps/storefront/layouts/default.vue
+- [x] Nuxt: error.vue (503 suspended, 404, generic) — apps/storefront/error.vue
+- [x] Nuxt: `ProductCard` component + `VariantSelector` component (combination availability check, emits selected variant) — apps/storefront/components/
+- [x] Nuxt: pages — home (hero, category grid, 8 newest products), category/[slug], search, product/[slug], cart, account/{login,register,index,addresses} — apps/storefront/pages/
+- [x] Nuxt: server routes — robots.txt, sitemap.xml (live from API) — apps/storefront/server/routes/
+- [x] API: 13 storefront integration tests (catalog reads, cart ops, tenant isolation) — apps/api/src/tests/storefront.test.ts
+- [x] Lint: fixed 4 errors (unused `reply`, unnecessary `??` on enum-keyed object, unnecessary `??` on Zod `.default()` field, meaningless `void` on non-call expression)
+
 ## Decisions
 
 - 2026-12-08 — ORM: Prisma chosen over Drizzle — better TypeScript ergonomics, mature migrations, built-in extension API for tenant isolation layer.
@@ -62,6 +79,10 @@ None — M2 is complete. 28 tests pass. Docker Compose verified. Lint passes (0 
 - 2026-12-09 — Variant generation: setOptions() uses cartesian product of all attribute values. Existing variants are deleted and replaced when options change. Variant merge/preserve deferred to a later milestone.
 - 2026-12-09 — ESLint config: `strict-type-checked` rules disabled for `no-unsafe-*`, `restrict-template-expressions`, `restrict-plus-operands`, `no-unnecessary-type-assertion`, `no-unnecessary-type-parameters`, `no-base-to-string`. These conflict with the Prisma `as any` create pattern and Fastify request augmentation. `no-explicit-any` demoted to warning. This is documented here and not M9 hardening scope.
 - 2026-12-09 — Admin auth: access token stored in localStorage; `apiFetch` composable attaches Bearer header. Full auth flow (login/logout) is deferred until M2+ UI work specifies the need — the API endpoints exist from M1.
+- 2026-12-09 — M3 Cart duality: guest cart in `sf_cart` cookie (JSON array); logged-in cart in Redis `cart:{tenantId}:{customerId}` (30-day TTL). `mergeGuestCart()` called on login POSTs guest items to `POST /sf/cart/merge` then clears the cookie.
+- 2026-12-09 — M3 Tenant resolution in Nuxt: Nitro server middleware (runs every request) extracts slug from hostname (`{slug}.{platformBaseDomain}`) or `X-Tenant-Slug` header. Calls `GET /sf/tenant` on the API; sets `event.context.tenant`. Plugin `01.tenant.server.ts` hydrates `useState('tenant')` for SSR→client transfer.
+- 2026-12-09 — M3 Variant unavailability: VariantSelector `isAvailable(attrId, valId)` checks whether any active/in-stock variant exists that matches the hypothetical new selection (keeping all other selected attribute values fixed). Disables the button if no match found.
+- 2026-12-09 — M3 Storefront lint: `Variant.price` Prisma type is `Int` (not nullable despite schema allowing null) — `no-unnecessary-condition` fires for `price ?? 0`. Removed the `?? 0` fallback since TypeScript considers the type non-null in the query context used. Similarly `z.string().default('NP')` guarantees non-undefined output so the `?? 'NP'` fallback was removed.
 
 ## Known issues / TODO later
 
@@ -105,7 +126,7 @@ pnpm dev
 # Run checks (all must pass before committing)
 pnpm --filter @storefront/api lint    # 0 errors
 pnpm --filter @storefront/api typecheck
-pnpm --filter @storefront/api test    # 28 tests
+pnpm --filter @storefront/api test    # 41 tests
 pnpm --filter @storefront/admin typecheck
 
 # Seed super-admin (first time only)

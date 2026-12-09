@@ -176,6 +176,126 @@ export class CustomerService {
     return { message: 'Password reset successfully.' }
   }
 
+  // ---- Address management ----
+
+  async listAddresses(customerId: string, tenantId: string) {
+    return this.prisma.address.findMany({
+      where: { customerId, tenantId },
+      select: {
+        id: true,
+        label: true,
+        line1: true,
+        line2: true,
+        city: true,
+        state: true,
+        postalCode: true,
+        country: true,
+        isDefault: true,
+      },
+      orderBy: [{ isDefault: 'desc' }, { id: 'asc' }],
+    })
+  }
+
+  async createAddress(
+    customerId: string,
+    tenantId: string,
+    data: {
+      label?: string | null
+      line1: string
+      line2?: string | null
+      city: string
+      state: string
+      postalCode: string
+      country?: string | null
+      isDefault?: boolean | null
+    },
+  ) {
+    if (data.isDefault) {
+      // Clear existing default
+      await this.prisma.address.updateMany({
+        where: { customerId, tenantId },
+        data: { isDefault: false },
+      })
+    }
+    return this.prisma.address.create({
+      data: {
+        customerId,
+        tenantId,
+        label: data.label ?? null,
+        line1: data.line1,
+        line2: data.line2 ?? null,
+        city: data.city,
+        state: data.state,
+        postalCode: data.postalCode,
+        country: data.country ?? 'NP',
+        isDefault: data.isDefault ?? false,
+      },
+    })
+  }
+
+  async updateAddress(
+    addressId: string,
+    customerId: string,
+    tenantId: string,
+    data: {
+      label?: string | null
+      line1?: string
+      line2?: string | null
+      city?: string
+      state?: string
+      postalCode?: string
+      country?: string
+      isDefault?: boolean
+    },
+  ) {
+    if (data.isDefault) {
+      await this.prisma.address.updateMany({
+        where: { customerId, tenantId },
+        data: { isDefault: false },
+      })
+    }
+    const address = await this.prisma.address.findFirst({
+      where: { id: addressId, customerId, tenantId },
+    })
+    if (!address) throw Object.assign(new Error('Address not found'), { statusCode: 404 })
+    return this.prisma.address.update({
+      where: { id: addressId },
+      data: {
+        ...(data.label !== undefined ? { label: data.label } : {}),
+        ...(data.line1 !== undefined ? { line1: data.line1 } : {}),
+        ...(data.line2 !== undefined ? { line2: data.line2 } : {}),
+        ...(data.city !== undefined ? { city: data.city } : {}),
+        ...(data.state !== undefined ? { state: data.state } : {}),
+        ...(data.postalCode !== undefined ? { postalCode: data.postalCode } : {}),
+        ...(data.country !== undefined ? { country: data.country } : {}),
+        ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+      },
+    })
+  }
+
+  async deleteAddress(addressId: string, customerId: string, tenantId: string) {
+    const address = await this.prisma.address.findFirst({
+      where: { id: addressId, customerId, tenantId },
+    })
+    if (!address) throw Object.assign(new Error('Address not found'), { statusCode: 404 })
+    await this.prisma.address.delete({ where: { id: addressId } })
+  }
+
+  async setDefaultAddress(addressId: string, customerId: string, tenantId: string) {
+    const address = await this.prisma.address.findFirst({
+      where: { id: addressId, customerId, tenantId },
+    })
+    if (!address) throw Object.assign(new Error('Address not found'), { statusCode: 404 })
+    await this.prisma.address.updateMany({
+      where: { customerId, tenantId },
+      data: { isDefault: false },
+    })
+    return this.prisma.address.update({
+      where: { id: addressId },
+      data: { isDefault: true },
+    })
+  }
+
   async getProfile(customerId: string, tenantId: string) {
     const customer = await this.prisma.customer.findFirst({
       where: { id: customerId, tenantId },

@@ -3,6 +3,20 @@ import { z } from 'zod'
 import { CustomerService } from './customer.service.js'
 import { requireAuth } from '../../plugins/auth.plugin.js'
 
+const addressBodySchema = z.object({
+  label: z.string().max(50).optional(),
+  line1: z.string().min(1).max(200),
+  line2: z.string().max(200).optional(),
+  city: z.string().min(1).max(100),
+  state: z.string().min(1).max(100),
+  postalCode: z.string().min(1).max(20),
+  country: z.string().length(2).toUpperCase().default('NP'),
+  isDefault: z.boolean().optional(),
+})
+
+const updateAddressBodySchema = addressBodySchema.partial()
+const addressIdParamSchema = z.object({ id: z.string().min(1) })
+
 const signupSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(128),
@@ -128,4 +142,78 @@ export async function customerRoutes(server: FastifyInstance): Promise<void> {
     const profile = await getService().getProfile(user.sub, user.tenantId!)
     return reply.send(profile)
   })
+
+  // ---- Address management ----
+
+  server.get('/customer/addresses', { preHandler: [requireAuth] }, async (request, reply) => {
+    const user = request.jwtUser!
+    if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+    return getService().listAddresses(user.sub, user.tenantId!)
+  })
+
+  server.post('/customer/addresses', { preHandler: [requireAuth] }, async (request, reply) => {
+    const user = request.jwtUser!
+    if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+    const body = addressBodySchema.safeParse(request.body)
+    if (!body.success)
+      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+    const d = body.data
+    const address = await getService().createAddress(user.sub, user.tenantId!, {
+      label: d.label ?? null,
+      line1: d.line1,
+      line2: d.line2 ?? null,
+      city: d.city,
+      state: d.state,
+      postalCode: d.postalCode,
+      country: d.country,
+      isDefault: d.isDefault ?? false,
+    })
+    return reply.status(201).send(address)
+  })
+
+  server.patch('/customer/addresses/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+    const user = request.jwtUser!
+    if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+    const params = addressIdParamSchema.safeParse(request.params)
+    if (!params.success) return reply.status(400).send({ error: 'Invalid id' })
+    const body = updateAddressBodySchema.safeParse(request.body)
+    if (!body.success)
+      return reply.status(400).send({ error: 'Validation error', details: body.error.flatten() })
+    const d = body.data
+    return getService().updateAddress(params.data.id, user.sub, user.tenantId!, {
+      ...(d.label !== undefined ? { label: d.label ?? null } : {}),
+      ...(d.line1 !== undefined ? { line1: d.line1 } : {}),
+      ...(d.line2 !== undefined ? { line2: d.line2 ?? null } : {}),
+      ...(d.city !== undefined ? { city: d.city } : {}),
+      ...(d.state !== undefined ? { state: d.state } : {}),
+      ...(d.postalCode !== undefined ? { postalCode: d.postalCode } : {}),
+      ...(d.country !== undefined ? { country: d.country } : {}),
+      ...(d.isDefault !== undefined ? { isDefault: d.isDefault } : {}),
+    })
+  })
+
+  server.delete(
+    '/customer/addresses/:id',
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const user = request.jwtUser!
+      if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+      const params = addressIdParamSchema.safeParse(request.params)
+      if (!params.success) return reply.status(400).send({ error: 'Invalid id' })
+      await getService().deleteAddress(params.data.id, user.sub, user.tenantId!)
+      return reply.status(204).send()
+    },
+  )
+
+  server.put(
+    '/customer/addresses/:id/default',
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const user = request.jwtUser!
+      if (user.type !== 'customer') return reply.status(403).send({ error: 'Forbidden' })
+      const params = addressIdParamSchema.safeParse(request.params)
+      if (!params.success) return reply.status(400).send({ error: 'Invalid id' })
+      return getService().setDefaultAddress(params.data.id, user.sub, user.tenantId!)
+    },
+  )
 }

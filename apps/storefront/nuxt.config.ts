@@ -4,14 +4,15 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   ssr: true,
 
-  modules: [],
+  modules: ['@pinia/nuxt'],
 
   runtimeConfig: {
-    // Server-only
+    // Server-only (used by Nitro server middleware)
     apiBaseUrl: process.env['API_BASE_URL'] ?? 'http://localhost:3001',
     platformBaseDomain: process.env['PLATFORM_BASE_DOMAIN'] ?? 'localhost',
-    // Public (exposed to client)
+    // Public (exposed to Vue app on client and server)
     public: {
+      apiBaseUrl: process.env['API_BASE_URL'] ?? 'http://localhost:3001',
       assetBaseUrl: process.env['ASSET_BASE_URL'] ?? 'http://localhost:9000',
     },
   },
@@ -22,4 +23,11 @@ export default defineNuxtConfig({
   },
 
   css: ['~/assets/css/main.css'],
+
+  postcss: {
+    plugins: {
+      tailwindcss: {},
+      autoprefixer: {},
+    },
+  },
 })
