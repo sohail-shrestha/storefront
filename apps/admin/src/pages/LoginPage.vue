@@ -45,7 +45,7 @@ async function submit() {
       body: JSON.stringify({ email: email.value, password: password.value }),
     })
     auth.setToken(accessToken)
-    router.push('/')
+    router.replace('/')
   } catch (err: unknown) {
     const e = err as { status?: number }
     if (e.status === 401) {
