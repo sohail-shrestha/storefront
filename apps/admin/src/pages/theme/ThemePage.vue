@@ -425,6 +425,11 @@ async function saveDraft() {
 async function publish() {
   publishing.value = true
   try {
+    // Save current state (template + tokens) to draft first, then publish
+    await apiFetch('/staff/theme', {
+      method: 'PUT',
+      body: JSON.stringify({ templateId: templateId.value, tokens }),
+    })
     await apiFetch('/staff/theme/publish', { method: 'POST' })
     showSuccess('Theme published successfully!')
   } catch {
