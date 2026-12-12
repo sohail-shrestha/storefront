@@ -7,6 +7,9 @@
  * etc.
  *
  * On the client, useState re-hydrates from SSR state automatically.
+ *
+ * Forwards ?preview=TOKEN and ?template=X query params from the browser URL so
+ * the API can serve the draft theme with an optional template override.
  */
 
 import type { ThemeTokens } from '@storefront/theme-engine'
@@ -23,8 +26,18 @@ export default defineNuxtPlugin(async () => {
   const { apiFetch } = useApi()
   const themeState = useState<ThemeData | null>('theme', () => null)
 
+  const requestUrl = useRequestURL()
+  const previewToken = requestUrl.searchParams.get('preview')
+  const templateOverride = requestUrl.searchParams.get('template')
+
+  let endpoint = '/sf/theme'
+  const params = new URLSearchParams()
+  if (previewToken) params.set('preview', previewToken)
+  if (templateOverride) params.set('template', templateOverride)
+  if (params.toString()) endpoint += '?' + params.toString()
+
   try {
-    const data = await apiFetch<ThemeData>('/sf/theme')
+    const data = await apiFetch<ThemeData>(endpoint)
     themeState.value = data
   } catch {
     // Fall back to defaults — theme is optional

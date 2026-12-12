@@ -54,8 +54,14 @@ export async function themeRoutes(server: FastifyInstance): Promise<void> {
       const storedTenantId = await server.redis.get(`preview:${previewToken}`)
       if (storedTenantId === request.tenant.id) {
         const draft = await svc.getDraftTheme()
+        const VALID_TEMPLATES = ['default', 'boutique', 'bold']
+        const templateOverride = query['template']
+        const templateId =
+          templateOverride && VALID_TEMPLATES.includes(templateOverride)
+            ? templateOverride
+            : draft.templateId
         return {
-          templateId: draft.templateId,
+          templateId,
           tokens: draft.draftTokens,
           cssVars: tokensToCssVars(draft.draftTokens),
           pages: [],

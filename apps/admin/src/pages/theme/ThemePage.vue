@@ -49,24 +49,143 @@
       <section class="bg-white border border-gray-200 rounded-xl p-6">
         <h2 class="font-semibold text-gray-900 mb-4">Template</h2>
         <div class="grid grid-cols-3 gap-4">
-          <label
+          <div
             v-for="tmpl in templates"
             :key="tmpl.id"
-            class="relative flex flex-col items-center gap-2 p-4 border-2 rounded-xl cursor-pointer transition-colors"
+            class="relative flex flex-col border-2 rounded-xl overflow-hidden transition-colors cursor-pointer"
             :class="
-              templateId === tmpl.id
-                ? 'border-primary bg-primary/5'
-                : 'border-gray-200 hover:border-gray-300'
+              templateId === tmpl.id ? 'border-indigo-500' : 'border-gray-200 hover:border-gray-400'
             "
+            @click="templateId = tmpl.id"
           >
-            <input type="radio" :value="tmpl.id" v-model="templateId" class="sr-only" />
-            <div
-              class="w-full h-20 rounded bg-gray-100 flex items-center justify-center text-xs text-gray-400"
-            >
-              {{ tmpl.label }}
+            <!-- SVG thumbnail -->
+            <div class="relative bg-gray-50">
+              <!-- Classic -->
+              <svg
+                v-if="tmpl.id === 'default'"
+                viewBox="0 0 240 140"
+                class="w-full"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect width="240" height="140" fill="#f9fafb" />
+                <rect x="0" y="0" width="240" height="22" fill="#ffffff" />
+                <rect x="8" y="7" width="40" height="8" rx="2" fill="#6366f1" />
+                <rect x="160" y="8" width="22" height="6" rx="2" fill="#d1d5db" />
+                <rect x="188" y="8" width="22" height="6" rx="2" fill="#d1d5db" />
+                <rect x="216" y="8" width="16" height="6" rx="2" fill="#d1d5db" />
+                <rect x="0" y="22" width="240" height="48" fill="#6366f1" />
+                <rect x="60" y="34" width="120" height="10" rx="3" fill="#ffffff" opacity="0.9" />
+                <rect x="85" y="49" width="70" height="7" rx="2" fill="#ffffff" opacity="0.6" />
+                <rect x="8" y="80" width="52" height="48" rx="4" fill="#ffffff" />
+                <rect x="8" y="80" width="52" height="28" rx="4" fill="#e5e7eb" />
+                <rect x="12" y="112" width="30" height="5" rx="2" fill="#374151" />
+                <rect x="68" y="80" width="52" height="48" rx="4" fill="#ffffff" />
+                <rect x="68" y="80" width="52" height="28" rx="4" fill="#e5e7eb" />
+                <rect x="72" y="112" width="30" height="5" rx="2" fill="#374151" />
+                <rect x="128" y="80" width="52" height="48" rx="4" fill="#ffffff" />
+                <rect x="128" y="80" width="52" height="28" rx="4" fill="#e5e7eb" />
+                <rect x="132" y="112" width="30" height="5" rx="2" fill="#374151" />
+                <rect x="188" y="80" width="44" height="48" rx="4" fill="#ffffff" />
+                <rect x="188" y="80" width="44" height="28" rx="4" fill="#e5e7eb" />
+                <rect x="192" y="112" width="26" height="5" rx="2" fill="#374151" />
+              </svg>
+
+              <!-- Boutique -->
+              <svg
+                v-else-if="tmpl.id === 'boutique'"
+                viewBox="0 0 240 140"
+                class="w-full"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect width="240" height="140" fill="#f9fafb" />
+                <rect x="0" y="0" width="240" height="12" fill="#6366f1" />
+                <rect x="85" y="3" width="70" height="5" rx="2" fill="#ffffff" opacity="0.7" />
+                <rect x="0" y="12" width="240" height="30" fill="#ffffff" />
+                <rect x="85" y="19" width="70" height="10" rx="3" fill="#374151" />
+                <rect x="55" y="34" width="28" height="4" rx="2" fill="#9ca3af" />
+                <rect x="90" y="34" width="28" height="4" rx="2" fill="#9ca3af" />
+                <rect x="125" y="34" width="28" height="4" rx="2" fill="#9ca3af" />
+                <rect x="160" y="34" width="28" height="4" rx="2" fill="#9ca3af" />
+                <rect x="0" y="42" width="240" height="40" fill="#f3f4f6" />
+                <rect x="70" y="51" width="100" height="8" rx="3" fill="#374151" />
+                <rect x="90" y="63" width="60" height="5" rx="2" fill="#9ca3af" />
+                <rect x="12" y="90" width="58" height="42" rx="4" fill="#ffffff" />
+                <rect x="12" y="90" width="58" height="26" rx="4" fill="#e5e7eb" />
+                <rect x="16" y="120" width="38" height="4" rx="2" fill="#374151" />
+                <rect x="82" y="90" width="58" height="42" rx="4" fill="#ffffff" />
+                <rect x="82" y="90" width="58" height="26" rx="4" fill="#e5e7eb" />
+                <rect x="86" y="120" width="38" height="4" rx="2" fill="#374151" />
+                <rect x="152" y="90" width="58" height="42" rx="4" fill="#ffffff" />
+                <rect x="152" y="90" width="58" height="26" rx="4" fill="#e5e7eb" />
+                <rect x="156" y="120" width="38" height="4" rx="2" fill="#374151" />
+              </svg>
+
+              <!-- Bold -->
+              <svg
+                v-else-if="tmpl.id === 'bold'"
+                viewBox="0 0 240 140"
+                class="w-full"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect width="240" height="140" fill="#111827" />
+                <rect x="0" y="0" width="240" height="24" fill="#111827" />
+                <rect x="8" y="8" width="44" height="9" rx="2" fill="#ffffff" />
+                <rect x="160" y="10" width="20" height="5" rx="2" fill="#6b7280" />
+                <rect x="186" y="10" width="20" height="5" rx="2" fill="#6b7280" />
+                <rect x="212" y="10" width="20" height="5" rx="2" fill="#6b7280" />
+                <rect x="0" y="24" width="240" height="52" fill="#1f2937" />
+                <rect x="8" y="34" width="140" height="14" rx="3" fill="#ffffff" />
+                <rect x="8" y="52" width="90" height="8" rx="2" fill="#9ca3af" />
+                <rect x="8" y="64" width="60" height="8" rx="4" fill="#6366f1" />
+                <rect x="8" y="84" width="52" height="48" rx="4" fill="#1f2937" />
+                <rect x="8" y="84" width="52" height="28" rx="4" fill="#374151" />
+                <rect x="12" y="116" width="32" height="5" rx="2" fill="#d1d5db" />
+                <rect x="68" y="84" width="52" height="48" rx="4" fill="#1f2937" />
+                <rect x="68" y="84" width="52" height="28" rx="4" fill="#374151" />
+                <rect x="72" y="116" width="32" height="5" rx="2" fill="#d1d5db" />
+                <rect x="128" y="84" width="52" height="48" rx="4" fill="#1f2937" />
+                <rect x="128" y="84" width="52" height="28" rx="4" fill="#374151" />
+                <rect x="132" y="116" width="32" height="5" rx="2" fill="#d1d5db" />
+                <rect x="188" y="84" width="44" height="48" rx="4" fill="#1f2937" />
+                <rect x="188" y="84" width="44" height="28" rx="4" fill="#374151" />
+                <rect x="192" y="116" width="28" height="5" rx="2" fill="#d1d5db" />
+              </svg>
+
+              <!-- Selected checkmark badge -->
+              <div
+                v-if="templateId === tmpl.id"
+                class="absolute top-2 right-2 w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center"
+              >
+                <svg
+                  class="w-3 h-3 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="3"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
             </div>
-            <span class="text-sm font-medium text-gray-700">{{ tmpl.label }}</span>
-          </label>
+
+            <!-- Label row -->
+            <div class="flex items-center justify-between px-3 py-2 bg-white">
+              <span class="text-sm font-medium text-gray-700">{{ tmpl.label }}</span>
+              <a
+                v-if="previewToken"
+                :href="`${storefrontUrl}?preview=${previewToken}&template=${tmpl.id}`"
+                target="_blank"
+                rel="noopener"
+                class="text-xs text-indigo-600 hover:underline"
+                @click.stop
+                >Preview ↗</a
+              >
+            </div>
+          </div>
         </div>
       </section>
 
