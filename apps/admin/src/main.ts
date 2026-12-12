@@ -62,7 +62,10 @@ let suspensionCache: { suspended: boolean; ts: number } | null = null
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  if (!auth.accessToken) return
+  if (!auth.accessToken) {
+    if (to.path !== '/login') return '/login'
+    return
+  }
   if (BILLING_PATHS.some((p) => to.path.startsWith(p))) return
 
   const now = Date.now()
