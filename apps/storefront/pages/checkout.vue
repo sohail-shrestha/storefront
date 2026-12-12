@@ -100,7 +100,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Country</label>
-                <input v-model="newAddress.country" type="text" class="input w-full" value="NP" />
+                <input v-model="newAddress.country" type="text" class="input w-full" />
               </div>
             </div>
           </div>

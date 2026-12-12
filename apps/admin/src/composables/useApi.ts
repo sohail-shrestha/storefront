@@ -6,7 +6,9 @@ const TENANT_SLUG = import.meta.env['VITE_TENANT_SLUG'] as string | undefined
 export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const auth = useAuthStore()
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(options.body !== undefined && options.body !== null
+      ? { 'Content-Type': 'application/json' }
+      : {}),
     ...(options.headers as Record<string, string>),
   }
   if (auth.accessToken) {

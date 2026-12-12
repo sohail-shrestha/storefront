@@ -10,6 +10,7 @@ export default defineNuxtConfig({
     // Server-only (used by Nitro server middleware)
     apiBaseUrl: process.env['API_BASE_URL'] ?? 'http://localhost:3001',
     platformBaseDomain: process.env['PLATFORM_BASE_DOMAIN'] ?? 'localhost',
+    defaultTenantSlug: process.env['DEFAULT_TENANT_SLUG'] ?? '',
     // Public (exposed to Vue app on client and server)
     public: {
       apiBaseUrl: process.env['API_BASE_URL'] ?? 'http://localhost:3001',

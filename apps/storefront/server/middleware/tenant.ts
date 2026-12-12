@@ -53,7 +53,11 @@ export default defineEventHandler(async (event) => {
   // Allow header / query param fallback for testing and internal calls
   const headerSlug = getHeader(event, 'x-tenant-slug')
   const querySlug = getQuery(event)['tenant'] as string | undefined
-  const slug = headerSlug ?? querySlug ?? extractSlug(host, String(config.platformBaseDomain))
+  const slug =
+    headerSlug ??
+    querySlug ??
+    extractSlug(host, String(config.platformBaseDomain)) ??
+    (String(config.defaultTenantSlug) || null)
 
   if (!slug) {
     throw createError({ statusCode: 404, statusMessage: 'Store not found' })
