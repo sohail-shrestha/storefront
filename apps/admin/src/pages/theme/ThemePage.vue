@@ -3,6 +3,9 @@
     <div class="flex items-center justify-between mb-8">
       <h1 class="text-2xl font-bold text-gray-900">Theme Settings</h1>
       <div class="flex gap-3">
+        <a :href="storefrontUrl" target="_blank" rel="noopener" class="btn-secondary text-sm"
+          >View store ↗</a
+        >
         <a
           v-if="previewToken"
           :href="`${storefrontUrl}?preview=${previewToken}`"
@@ -11,8 +14,13 @@
           class="btn-secondary text-sm"
           >Preview draft ↗</a
         >
-        <button @click="getPreviewToken" :disabled="loadingPreview" class="btn-secondary text-sm">
-          {{ loadingPreview ? 'Loading…' : 'Get preview link' }}
+        <button
+          v-else
+          @click="getPreviewToken"
+          :disabled="loadingPreview"
+          class="btn-secondary text-sm"
+        >
+          {{ loadingPreview ? 'Loading…' : 'Preview draft' }}
         </button>
         <button @click="publish" :disabled="publishing" class="btn-primary text-sm">
           {{ publishing ? 'Publishing…' : 'Publish' }}
@@ -255,12 +263,15 @@ function formatDate(iso: string): string {
 
 onMounted(async () => {
   try {
-    const data = await apiFetch<{
-      templateId: string
-      draftTokens: Record<string, unknown>
-      pageBuilderEnabled: boolean
-      versions: { id: string; templateId: string; publishedAt: string }[]
-    }>('/staff/theme')
+    const [data, tokenData] = await Promise.all([
+      apiFetch<{
+        templateId: string
+        draftTokens: Record<string, unknown>
+        pageBuilderEnabled: boolean
+        versions: { id: string; templateId: string; publishedAt: string }[]
+      }>('/staff/theme'),
+      apiFetch<{ previewToken: string }>('/staff/theme/preview-token').catch(() => null),
+    ])
 
     templateId.value = data.templateId
     pageBuilderEnabled.value = data.pageBuilderEnabled
@@ -268,6 +279,8 @@ onMounted(async () => {
 
     const t = data.draftTokens as typeof tokens
     Object.assign(tokens, t)
+
+    if (tokenData) previewToken.value = tokenData.previewToken
   } catch {
     showError('Failed to load theme settings.')
   } finally {
