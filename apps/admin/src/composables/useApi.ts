@@ -16,6 +16,10 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }))
+    if (res.status === 401) {
+      auth.clearToken()
+      window.location.href = '/login'
+    }
     throw Object.assign(new Error(body.error ?? 'API error'), { status: res.status, body })
   }
 
