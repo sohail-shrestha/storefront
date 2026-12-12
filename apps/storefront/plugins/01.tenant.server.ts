@@ -18,6 +18,9 @@ export default defineNuxtPlugin(() => {
   const tenantState = useState<ResolvedTenant | null>('tenant', () => null)
 
   if (import.meta.server && event?.context?.['tenant']) {
-    tenantState.value = event.context['tenant'] as ResolvedTenant
+    // Spread to ensure a plain object with normal prototype — h3's event.context
+    // is Object.create(null), and Pinia's SSR payload serializer calls
+    // obj.hasOwnProperty() which fails on null-prototype objects.
+    tenantState.value = { ...(event.context['tenant'] as ResolvedTenant) }
   }
 })

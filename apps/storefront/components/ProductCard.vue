@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { formatMoney } from '@storefront/shared/dist/money.js'
+import { formatMoney } from '@storefront/shared/money'
 
 interface ProductVariant {
   price: number

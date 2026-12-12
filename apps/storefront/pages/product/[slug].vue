@@ -143,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import { formatMoney } from '@storefront/shared/dist/money.js'
+import { formatMoney } from '@storefront/shared/money'
 
 const route = useRoute()
 const slug = route.params.slug as string

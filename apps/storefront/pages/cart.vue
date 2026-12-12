@@ -133,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { formatMoney } from '@storefront/shared/dist/money.js'
+import { formatMoney } from '@storefront/shared/money'
 
 const cartStore = useCartStore()
 const tenant = useTenant()
