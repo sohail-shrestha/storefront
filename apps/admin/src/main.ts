@@ -18,6 +18,14 @@ const router = createRouter({
       component: () => import('./pages/LoginPage.vue'),
     },
     {
+      path: '/orders',
+      component: () => import('./pages/orders/OrdersPage.vue'),
+    },
+    {
+      path: '/orders/:id',
+      component: () => import('./pages/orders/OrderDetailPage.vue'),
+    },
+    {
       path: '/catalog/attributes',
       component: () => import('./pages/catalog/AttributesPage.vue'),
     },
@@ -52,6 +60,10 @@ const router = createRouter({
     {
       path: '/billing/esewa-return',
       component: () => import('./pages/billing/EsewaReturnPage.vue'),
+    },
+    {
+      path: '/settings/payment-methods',
+      component: () => import('./pages/settings/PaymentMethodsPage.vue'),
     },
   ],
 })
