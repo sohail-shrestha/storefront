@@ -32,6 +32,7 @@ export interface CreateOrderParams {
   notes?: string | undefined
   successUrl: string
   failureUrl: string
+  variantIds?: string[] | undefined
 }
 
 export interface CreateOrderResult {
@@ -79,8 +80,18 @@ export class CheckoutService {
     // 1. Load cart
     const raw = await this.redis.get(cartKey(this.tenantId, params.customerId))
     if (!raw) throw Object.assign(new Error('Cart is empty'), { statusCode: 400 })
-    const cartItems = JSON.parse(raw) as StorefrontCartItem[]
-    if (!cartItems.length) throw Object.assign(new Error('Cart is empty'), { statusCode: 400 })
+    const allCartItems = JSON.parse(raw) as StorefrontCartItem[]
+    if (!allCartItems.length) throw Object.assign(new Error('Cart is empty'), { statusCode: 400 })
+
+    // If specific variantIds requested, only check out those items
+    const selectedIds = params.variantIds ? new Set(params.variantIds) : null
+    const cartItems = selectedIds
+      ? allCartItems.filter((i) => selectedIds.has(i.variantId))
+      : allCartItems
+    if (!cartItems.length)
+      throw Object.assign(new Error('None of the selected items are in the cart'), {
+        statusCode: 400,
+      })
 
     // 2. Validate payment method is enabled
     if (params.paymentMethod !== 'cod') {
@@ -180,8 +191,19 @@ export class CheckoutService {
       return { order, orderNumber }
     })
 
-    // 4. Clear cart after order
-    await this.redis.del(cartKey(this.tenantId, params.customerId))
+    // 4. Remove checked-out items from cart (preserve any unselected items)
+    const orderedIds = new Set(cartItems.map((i) => i.variantId))
+    const remaining = allCartItems.filter((i) => !orderedIds.has(i.variantId))
+    if (remaining.length > 0) {
+      await this.redis.set(
+        cartKey(this.tenantId, params.customerId),
+        JSON.stringify(remaining),
+        'EX',
+        60 * 60 * 24 * 30,
+      )
+    } else {
+      await this.redis.del(cartKey(this.tenantId, params.customerId))
+    }
 
     // 5. Generate payment init
     const provider = await this.getPaymentProvider(params.paymentMethod)

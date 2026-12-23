@@ -9,12 +9,15 @@
     </div>
 
     <!-- Empty cart -->
-    <div v-else-if="!cartStore.items.length" class="text-center py-16">
+    <div v-else-if="!checkoutItems.length" class="text-center py-16">
       <p class="text-gray-500 mb-4">Your cart is empty.</p>
       <NuxtLink to="/search" class="btn-primary">Continue shopping</NuxtLink>
     </div>
 
-    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div
+      v-else-if="customerStore.isLoggedIn && checkoutItems.length"
+      class="grid grid-cols-1 lg:grid-cols-3 gap-8"
+    >
       <!-- Left: form -->
       <div class="lg:col-span-2 space-y-8">
         <!-- Shipping address -->
@@ -170,7 +173,7 @@
         <div class="bg-gray-50 rounded-2xl p-6 sticky top-24">
           <h2 class="text-lg font-semibold text-gray-900 mb-4">Order Summary</h2>
           <ul class="space-y-3 mb-6">
-            <li v-for="item in cartStore.items" :key="item.variantId" class="flex gap-3 text-sm">
+            <li v-for="item in checkoutItems" :key="item.variantId" class="flex gap-3 text-sm">
               <div class="flex-1">
                 <p class="font-medium text-gray-900">{{ item.productName }}</p>
                 <p class="text-gray-500">{{ item.variantLabel }} × {{ item.qty }}</p>
@@ -182,7 +185,7 @@
           </ul>
           <div class="border-t border-gray-200 pt-4 flex justify-between font-semibold">
             <span>Total</span>
-            <span>{{ formatMoney(cartStore.total, 'NPR') }}</span>
+            <span>{{ formatMoney(checkoutSubtotal, 'NPR') }}</span>
           </div>
           <button
             @click="placeOrder"
@@ -224,11 +227,28 @@ const { apiFetch } = useApi()
 const customerStore = useCustomerStore()
 const cartStore = useCartStore()
 const router = useRouter()
+const route = useRoute()
 const esewaFormEl = ref<HTMLFormElement | null>(null)
 
 function formatMoney(paisa: number, currency: string) {
   return `${currency} ${(paisa / 100).toLocaleString('en-NP', { minimumFractionDigits: 2 })}`
 }
+
+// ---- Resolve which items are being checked out ---------------------------
+const selectedVariantIds = computed<string[] | null>(() => {
+  const param = route.query.items
+  if (!param) return null
+  const raw = Array.isArray(param) ? param[0] : param
+  if (!raw) return null
+  const ids = raw.split(',').filter(Boolean)
+  return ids.length ? ids : null
+})
+
+const checkoutItems = computed(() => {
+  if (!selectedVariantIds.value) return cartStore.items
+  const set = new Set(selectedVariantIds.value)
+  return cartStore.items.filter((i) => set.has(i.variantId))
+})
 
 // ---- Data ----------------------------------------------------------------
 interface SavedAddress {
@@ -257,6 +277,10 @@ const savedAddresses = computed(() => pageData.value?.addresses ?? [])
 const paymentMethods = computed(() => pageData.value?.paymentMethods ?? [])
 
 // ---- Form state ----------------------------------------------------------
+const checkoutSubtotal = computed(() =>
+  checkoutItems.value.reduce((s, i) => s + i.price * i.qty, 0),
+)
+
 const selectedAddressId = ref(savedAddresses.value[0]?.id ?? 'new')
 const paymentMethod = ref<'cod' | 'esewa' | null>(
   (paymentMethods.value[0]?.method as 'cod' | 'esewa' | null) ?? null,
@@ -336,8 +360,12 @@ async function placeOrder() {
         notes: notes.value || undefined,
         successUrl: `${origin}/checkout/esewa-return?status=success`,
         failureUrl: `${origin}/checkout/esewa-return?status=failure`,
+        variantIds: selectedVariantIds.value ?? undefined,
       },
     })
+
+    // Sync client cart with server (checked-out items have been removed server-side)
+    await cartStore.loadFromApi()
 
     if (result.paymentInit.immediate) {
       // COD — go to order confirmation
