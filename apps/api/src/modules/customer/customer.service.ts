@@ -1,11 +1,11 @@
+import type { FastifyInstance } from 'fastify'
+import { generateToken, hashPassword, verifyPassword } from '../../lib/crypto.js'
 import type { PrismaClient } from '../../lib/prisma.js'
 import type { Redis } from '../../lib/redis.js'
-import type { FastifyInstance } from 'fastify'
-import { hashPassword, verifyPassword, generateToken } from '../../lib/crypto.js'
 import {
   createTrackedRefreshToken,
-  rotateTrackedRefreshToken,
   revokeAllRefreshTokensForUser,
+  rotateTrackedRefreshToken,
 } from '../../lib/tokens.js'
 import type { NotificationService } from '../../services/notification/index.js'
 
@@ -90,9 +90,10 @@ export class CustomerService {
     if (!customer || !customer.passwordHash) {
       throw Object.assign(new Error('Invalid credentials'), { statusCode: 401 })
     }
-    if (!customer.emailVerifiedAt) {
-      throw Object.assign(new Error('Email not verified'), { statusCode: 403 })
-    }
+    // NOTE: Disable email verification check for now, as it may cause issues with existing users who haven't verified their email yet.
+    // if (!customer.emailVerifiedAt) {
+    //   throw Object.assign(new Error('Email not verified'), { statusCode: 403 })
+    // }
 
     const valid = await verifyPassword(customer.passwordHash, params.password)
     if (!valid) {

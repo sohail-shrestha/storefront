@@ -19,6 +19,7 @@ const checkoutBodySchema = z.object({
   notes: z.string().max(500).optional(),
   successUrl: z.string().url(),
   failureUrl: z.string().url(),
+  variantIds: z.array(z.string().min(1)).min(1).optional(),
 })
 
 const verifyEsewaBodySchema = z.object({
@@ -81,6 +82,7 @@ export async function checkoutRoutes(server: FastifyInstance): Promise<void> {
         notes: body.data.notes,
         successUrl: body.data.successUrl,
         failureUrl: body.data.failureUrl,
+        variantIds: body.data.variantIds,
       })
 
       return reply.status(201).send(result)

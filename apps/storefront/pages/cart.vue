@@ -5,11 +5,37 @@
     <div v-if="cartStore.items.length" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Cart items list -->
       <div class="lg:col-span-2 space-y-4">
+        <!-- Select all row -->
+        <div class="flex items-center gap-3 px-1">
+          <input
+            id="select-all"
+            type="checkbox"
+            :checked="allSelected"
+            :indeterminate="someSelected && !allSelected"
+            class="w-4 h-4 rounded border-gray-300 text-primary cursor-pointer"
+            @change="toggleAll"
+          />
+          <label for="select-all" class="text-sm text-gray-600 cursor-pointer select-none">
+            {{ allSelected ? 'Deselect all' : 'Select all' }}
+          </label>
+        </div>
+
         <div
           v-for="item in cartStore.items"
           :key="item.variantId"
-          class="flex gap-4 bg-white border border-gray-200 rounded-xl p-4"
+          class="flex gap-4 bg-white border rounded-xl p-4 transition-colors"
+          :class="selected.has(item.variantId) ? 'border-primary/40' : 'border-gray-200 opacity-60'"
         >
+          <!-- Checkbox -->
+          <div class="flex items-center shrink-0">
+            <input
+              type="checkbox"
+              :checked="selected.has(item.variantId)"
+              class="w-4 h-4 rounded border-gray-300 text-primary cursor-pointer"
+              @change="toggleItem(item.variantId)"
+            />
+          </div>
+
           <!-- Image -->
           <div class="w-20 h-20 shrink-0 bg-gray-100 rounded-lg overflow-hidden">
             <img
@@ -68,12 +94,10 @@
 
           <div class="space-y-2 text-sm text-gray-600 mb-4">
             <div class="flex justify-between">
-              <span
-                >Subtotal ({{ cartStore.totalQty }} item{{
-                  cartStore.totalQty !== 1 ? 's' : ''
-                }})</span
-              >
-              <span class="font-medium text-gray-900">{{ formatPrice(cartStore.subtotal) }}</span>
+              <span>
+                Subtotal ({{ selectedQty }} item{{ selectedQty !== 1 ? 's' : '' }} selected)
+              </span>
+              <span class="font-medium text-gray-900">{{ formatPrice(selectedSubtotal) }}</span>
             </div>
             <div class="flex justify-between text-gray-400 italic text-xs">
               <span>Shipping</span>
@@ -84,16 +108,17 @@
           <div class="border-t border-gray-200 pt-3 mb-6">
             <div class="flex justify-between font-semibold text-gray-900">
               <span>Total</span>
-              <span>{{ formatPrice(cartStore.subtotal) }}</span>
+              <span>{{ formatPrice(selectedSubtotal) }}</span>
             </div>
           </div>
 
-          <NuxtLink
-            to="/checkout"
-            class="block w-full bg-primary text-white text-center py-3 rounded-lg font-semibold hover:bg-primary-hover transition-colors"
+          <button
+            :disabled="!someSelected"
+            class="block w-full bg-primary text-white text-center py-3 rounded-lg font-semibold hover:bg-primary-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            @click="goToCheckout"
           >
             Proceed to Checkout
-          </NuxtLink>
+          </button>
 
           <NuxtLink
             to="/search"
@@ -136,10 +161,72 @@
 import { formatMoney } from '@storefront/shared/money'
 
 const cartStore = useCartStore()
+const router = useRouter()
 const tenant = useTenant()
 
 function formatPrice(paisa: number): string {
   return formatMoney(paisa, 'NPR', 'ne-NP')
+}
+
+// ---- Item selection -------------------------------------------------------
+
+const selected = ref<Set<string>>(new Set())
+
+// Initialise / sync when cart items change
+watch(
+  () => cartStore.items.map((i) => i.variantId),
+  (ids) => {
+    // Add any newly added items as selected by default; remove stale ones
+    const current = new Set(ids)
+    // Remove variants no longer in cart
+    for (const id of selected.value) {
+      if (!current.has(id)) selected.value.delete(id)
+    }
+    // Select new arrivals
+    for (const id of ids) {
+      if (!selected.value.has(id)) selected.value.add(id)
+    }
+  },
+  { immediate: true },
+)
+
+const allSelected = computed(
+  () => cartStore.items.length > 0 && cartStore.items.every((i) => selected.value.has(i.variantId)),
+)
+const someSelected = computed(() => cartStore.items.some((i) => selected.value.has(i.variantId)))
+
+function toggleItem(variantId: string) {
+  if (selected.value.has(variantId)) {
+    selected.value.delete(variantId)
+  } else {
+    selected.value.add(variantId)
+  }
+}
+
+function toggleAll() {
+  if (allSelected.value) {
+    selected.value.clear()
+  } else {
+    for (const item of cartStore.items) {
+      selected.value.add(item.variantId)
+    }
+  }
+}
+
+// ---- Selected summary -----------------------------------------------------
+
+const selectedItems = computed(() => cartStore.items.filter((i) => selected.value.has(i.variantId)))
+const selectedQty = computed(() => selectedItems.value.reduce((s, i) => s + i.qty, 0))
+const selectedSubtotal = computed(() =>
+  selectedItems.value.reduce((s, i) => s + i.price * i.qty, 0),
+)
+
+// ---- Navigate to checkout -------------------------------------------------
+
+function goToCheckout() {
+  if (!someSelected.value) return
+  const ids = [...selected.value].join(',')
+  router.push(`/checkout?items=${ids}`)
 }
 
 useHead({
